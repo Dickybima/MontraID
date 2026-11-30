@@ -130,7 +130,7 @@ function Register({ label }: { label: string }) {
           <div className="flex justify-between text-ink-3"><dt>In {config.chain.nativeSymbol}</dt><dd className="font-mono">{q ? formatNative(q.hype) : "…"}</dd></div>
         </dl>
         <p className="mt-4 text-xs text-ink-3">
-          Includes the ${config.pricing.extraPerNameAfterTwo} surcharge from your third name. {config.burnShare * 100}% of the fee buys back
+          From a wallet's third name, each new name costs ${config.pricing.extraPerNameAfterTwo} more (included above when it applies). {config.burnShare * 100}% of the fee buys back
           and burns ${config.burnToken}. Plus {config.chain.name} gas.
         </p>
       </div>
