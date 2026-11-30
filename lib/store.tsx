@@ -4,12 +4,14 @@
 //  - preview (config.contracts === null): sample names, a pretend wallet, changes kept in this browser
 //  - on-chain: names read from the MontraID contracts on Elysium, actions sent from the user's wallet
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Address } from "viem";
 import { SAMPLE_NAMES, SAMPLE_STATS, PREVIEW_WALLET, type NameRecord } from "./sample";
 import { priceUsd, tickerOf, usdToNative } from "./names";
 import { isPreview } from "./config";
 import * as chain from "./chain";
+import { findWallet, type DetectedWallet } from "./wallets";
+import { WalletModal } from "@/components/WalletModal";
 
 export type Quote = { usd: number; hype: number };
 export type LaunchOptions = { image: string; description: string; x: string; website: string; firstBuyHype: number };
@@ -164,6 +166,8 @@ function ChainStore({ children }: { children: React.ReactNode }) {
   const [primary, setPrimaryState] = useState<string | null>(null);
   const [stats, setStats] = useState<Store["stats"]>(null);
   const [sales, setSales] = useState<Store["sales"]>([]);
+  const [picker, setPicker] = useState(false);
+  const pickerDone = useRef<(() => void) | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -190,22 +194,49 @@ function ChainStore({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Follow account switches in whichever wallet is connected.
+  const listenTo = useCallback((w: DetectedWallet) => {
+    const onAccounts = (a: unknown) => setWallet(((a as Address[])[0] as Address) ?? null);
+    w.provider.on?.("accountsChanged", onAccounts);
+  }, []);
+
   useEffect(() => {
     refresh();
-    // Reconnect silently if the wallet already authorised this site.
+    // Reconnect silently to the wallet picked last time, if it already authorised this site.
+    let rdns: string | null = null;
     try {
-      if (localStorage.getItem(WALLET_KEY) && window.ethereum) {
-        window.ethereum
-          .request({ method: "eth_accounts" })
-          .then((a) => (a as Address[])[0] && setWallet((a as Address[])[0]))
-          .catch(() => {});
-      }
+      rdns = localStorage.getItem(WALLET_KEY);
     } catch {}
-    const eth = window.ethereum;
-    const onAccounts = (a: unknown) => setWallet(((a as Address[])[0] as Address) ?? null);
-    eth?.on?.("accountsChanged", onAccounts);
-    return () => eth?.removeListener?.("accountsChanged", onAccounts);
-  }, [refresh]);
+    if (rdns) {
+      findWallet(rdns)
+        .then(async (w) => {
+          if (!w) return;
+          const a = await chain.resumeWallet(w.provider);
+          if (a) {
+            setWallet(a);
+            listenTo(w);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [refresh, listenTo]);
+
+  const pick = async (w: DetectedWallet) => {
+    const a = await chain.connectWallet(w.provider);
+    setWallet(a);
+    listenTo(w);
+    try {
+      localStorage.setItem(WALLET_KEY, w.info.rdns);
+    } catch {}
+    setPicker(false);
+    pickerDone.current?.();
+    pickerDone.current = null;
+  };
+  const closePicker = () => {
+    setPicker(false);
+    pickerDone.current?.();
+    pickerDone.current = null;
+  };
 
   useEffect(() => {
     if (!wallet) return setPrimaryState(null);
@@ -236,14 +267,14 @@ function ChainStore({ children }: { children: React.ReactNode }) {
 
   const value: Store = {
     wallet,
-    connect: async () => {
-      const a = await chain.connectWallet();
-      setWallet(a);
-      try {
-        localStorage.setItem(WALLET_KEY, "1");
-      } catch {}
-    },
+    // Opens the wallet picker; resolves once a wallet is connected or the picker is closed.
+    connect: () =>
+      new Promise<void>((resolve) => {
+        pickerDone.current = resolve;
+        setPicker(true);
+      }),
     disconnect: () => {
+      chain.disconnectWallet();
       setWallet(null);
       try {
         localStorage.removeItem(WALLET_KEY);
@@ -272,5 +303,10 @@ function ChainStore({ children }: { children: React.ReactNode }) {
     buyName: (label) => after(chain.buyName(need(), idOf(label))),
   };
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      <WalletModal open={picker} onClose={closePicker} onPick={pick} />
+    </Ctx.Provider>
+  );
 }

@@ -256,22 +256,46 @@ declare global {
   }
 }
 
-export async function connectWallet(): Promise<Address> {
-  const eth = window.ethereum;
-  if (!eth) throw new Error("No wallet found. Install a browser wallet such as Rabby or MetaMask.");
-  const [account] = (await eth.request({ method: "eth_requestAccounts" })) as Address[];
+/** The wallet the user picked in the wallet modal. All signing goes through it. */
+let active: EIP1193Provider | null = null;
+
+export function activeProvider() {
+  return active;
+}
+
+export async function connectWallet(provider: EIP1193Provider): Promise<Address> {
+  const [account] = (await provider.request({ method: "eth_requestAccounts" })) as Address[];
+  if (!account) throw new Error("The wallet returned no account");
+  active = provider;
   await ensureChain();
   return account;
 }
 
+/** Silent reconnect: returns the account if the wallet already authorised this site. */
+export async function resumeWallet(provider: EIP1193Provider): Promise<Address | null> {
+  const [account] = (await provider.request({ method: "eth_accounts" })) as Address[];
+  if (!account) return null;
+  active = provider;
+  return account;
+}
+
+export function disconnectWallet() {
+  active = null;
+}
+
+function eth() {
+  if (!active) throw new Error("Connect a wallet first");
+  return active;
+}
+
 async function ensureChain() {
-  const eth = window.ethereum!;
+  const provider = eth();
   const hex = `0x${config.chain.chainId.toString(16)}` as const;
-  if ((await eth.request({ method: "eth_chainId" })) === hex) return;
+  if ((await provider.request({ method: "eth_chainId" })) === hex) return;
   try {
-    await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] });
+    await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] });
   } catch {
-    await eth.request({
+    await provider.request({
       method: "wallet_addEthereumChain",
       params: [
         {
@@ -288,7 +312,7 @@ async function ensureChain() {
 
 async function wallet(account: Address) {
   await ensureChain();
-  return createWalletClient({ account, chain: elysium, transport: custom(window.ethereum!) });
+  return createWalletClient({ account, chain: elysium, transport: custom(eth()) });
 }
 
 type WriteReq = { address: Address; abi: Abi; functionName: string; args?: readonly unknown[]; value?: bigint };
