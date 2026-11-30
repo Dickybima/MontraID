@@ -36,7 +36,7 @@ export default function Explore() {
   return (
     <div className="mx-auto max-w-6xl px-5 py-10">
       <p className="font-mono text-xs uppercase tracking-wider text-brand">Explorer</p>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Every .{config.suffix} name</h1>
+      <h1 className="display mt-2 text-5xl sm:text-6xl">Every .{config.suffix} name</h1>
       <p className="mt-3 max-w-2xl text-ink-2">
         All names registered on MontraID. Names marked for sale can be bought on the spot.
       </p>

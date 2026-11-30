@@ -8,7 +8,17 @@ import { useStore } from "@/lib/store";
 import { formatNative, formatUsd, fullName, isAddress, normalize, shortAddr, usdToNative, validate, yearlyUsd } from "@/lib/names";
 import { Avatar } from "./Avatar";
 
-export function NameSearch({ autoFocus, onPick, large }: { autoFocus?: boolean; onPick?: () => void; large?: boolean }) {
+export function NameSearch({
+  autoFocus,
+  onPick,
+  large,
+  placeholder = "Search for a name",
+}: {
+  autoFocus?: boolean;
+  onPick?: () => void;
+  large?: boolean;
+  placeholder?: string;
+}) {
   const [q, setQ] = useState("");
   const { find, names } = useStore();
   const router = useRouter();
@@ -29,24 +39,28 @@ export function NameSearch({ autoFocus, onPick, large }: { autoFocus?: boolean; 
   return (
     <div className="w-full">
       <div
-        className={`flex items-center gap-2 rounded-2xl border border-line-2 bg-card shadow-[var(--shadow)] focus-within:border-brand ${
-          large ? "p-2 pl-5" : "p-1.5 pl-4"
+        className={`flex items-center gap-3 rounded-2xl border border-line-2 bg-card shadow-[var(--shadow)] transition focus-within:border-brand focus-within:shadow-[var(--shadow-lg)] ${
+          large ? "px-5 py-3.5" : "px-4 py-2.5"
         }`}
       >
+        <svg width={large ? 20 : 17} height={large ? 20 : 17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-ink-3" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
         <input
           autoFocus={autoFocus}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && go()}
-          placeholder="Search a name or paste an address"
+          placeholder={placeholder}
           spellCheck={false}
           autoCapitalize="off"
           aria-label="Search names"
           className={`min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-3 ${large ? "text-lg" : "text-base"}`}
         />
         {!addr && raw && <span className="hidden font-mono text-ink-3 sm:inline">.{config.suffix}</span>}
-        <button className="btn btn-brand" onClick={go} disabled={!raw || addr || !valid.ok}>
-          Search
+        <button onClick={go} disabled={!raw || addr || !valid.ok} aria-label="Search" className="disabled:opacity-60">
+          <kbd className="key !h-8 !min-w-8 text-sm">↵</kbd>
         </button>
       </div>
 

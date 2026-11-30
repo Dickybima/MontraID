@@ -14,7 +14,7 @@ export default function Dashboard() {
   if (!wallet) {
     return (
       <div className="mx-auto max-w-xl px-5 py-24 text-center">
-        <h1 className="text-2xl font-bold">My names</h1>
+        <h1 className="display text-5xl">My <span className="display-i">names</span></h1>
         <p className="mt-2 text-ink-2">Connect a wallet to see and manage your .{config.suffix} names.</p>
         <button className="btn btn-brand mt-6" disabled={pending !== null} onClick={() => run("connect", connect)}>Connect wallet</button>
         {error && <p className="mt-3 text-sm text-bad">{error}</p>}
@@ -26,7 +26,7 @@ export default function Dashboard() {
     <div className="mx-auto max-w-4xl px-5 py-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">My names</h1>
+          <h1 className="display text-5xl sm:text-6xl">My <span className="display-i">names</span></h1>
           <p className="mt-1 font-mono text-sm text-ink-3">{shortAddr(wallet)}</p>
         </div>
         <p className="text-sm text-ink-3">

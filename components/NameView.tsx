@@ -44,7 +44,7 @@ export function NameView({ raw }: { raw: string }) {
       <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
         <Avatar label={label} size={88} />
         <div className="min-w-0">
-          <h1 className="break-all text-3xl font-bold tracking-tight sm:text-4xl">
+          <h1 className="display break-all text-5xl sm:text-6xl">
             {label}
             <span className="text-ink-3">.{config.suffix}</span>
           </h1>

@@ -26,7 +26,7 @@ export default function Market() {
     return (
       <div className="mx-auto max-w-2xl px-5 py-24 text-center">
         <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-ink">Coming soon</span>
-        <h1 className="mt-5 text-3xl font-bold tracking-tight sm:text-4xl">.{config.suffix} market</h1>
+        <h1 className="display mt-5 text-5xl sm:text-6xl">.{config.suffix} market</h1>
         <p className="mx-auto mt-4 max-w-lg text-ink-2">Buy and sell names with {config.chain.nativeSymbol}, straight from your wallet. Opening soon.</p>
         <Link href="/" className="btn btn-brand mt-8">Claim a .{config.suffix} name</Link>
       </div>
@@ -38,7 +38,7 @@ export default function Market() {
   return (
     <div className="mx-auto max-w-6xl px-5 py-10">
       <p className="font-mono text-xs uppercase tracking-wider text-brand">Market</p>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Buy and sell .{config.suffix} names</h1>
+      <h1 className="display mt-2 text-5xl sm:text-6xl">Buy and sell .{config.suffix} names</h1>
       <p className="mt-3 max-w-2xl text-ink-2">
         Names for sale by their owners, priced in {config.chain.nativeSymbol}. The name moves to the buyer and the seller is paid in one
         transaction. A 2.5% fee on each sale goes to the protocol.

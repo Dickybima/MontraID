@@ -15,14 +15,14 @@ export function Footer() {
           </p>
         </div>
         <nav className="space-y-2 text-sm">
-          <p className="font-semibold">App</p>
+          <p className="font-mono text-[11px] uppercase tracking-wider text-ink-3">App</p>
           <Link className="block text-ink-2 hover:text-ink" href="/">Search</Link>
           <Link className="block text-ink-2 hover:text-ink" href="/explore">Explore</Link>
           <Link className="block text-ink-2 hover:text-ink" href="/market">Market</Link>
           <Link className="block text-ink-2 hover:text-ink" href="/burn">Analytics</Link>
         </nav>
         <nav className="space-y-2 text-sm">
-          <p className="font-semibold">Account</p>
+          <p className="font-mono text-[11px] uppercase tracking-wider text-ink-3">Account</p>
           <Link className="block text-ink-2 hover:text-ink" href="/dashboard">My names</Link>
           <Link className="block text-ink-2 hover:text-ink" href="/#faq">FAQ</Link>
         </nav>
