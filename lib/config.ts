@@ -13,6 +13,8 @@ export type Contracts = {
   splitter: `0x${string}`;
   burner: `0x${string}`;
   launchpad: `0x${string}`;
+  /** NameMarket (buy/sell names). Optional: the market page says coming soon until it's set. */
+  market?: `0x${string}`;
   deployBlock: number;
 };
 

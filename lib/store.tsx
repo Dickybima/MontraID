@@ -33,6 +33,12 @@ type Store = {
   launch: (label: string, o: LaunchOptions) => Promise<void>;
   claimFees: (label: string) => Promise<void>;
   withdrawFees: (label: string) => Promise<void>;
+  /** Buy/sell names. False until the NameMarket contract is configured. */
+  marketEnabled: boolean;
+  sales: { label: string; price: number; buyer: string; seller: string }[];
+  listForSale: (label: string, priceHype: string) => Promise<void>;
+  cancelListing: (label: string) => Promise<void>;
+  buyName: (label: string) => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -129,6 +135,18 @@ function PreviewStore({ children }: { children: React.ReactNode }) {
     },
     claimFees: async () => {},
     withdrawFees: async () => {},
+    marketEnabled: true,
+    sales: [],
+    listForSale: async (label, priceHype) => {
+      const price = Number(priceHype);
+      if (!(price > 0)) throw new Error("Enter a price above 0");
+      patch(label, { listing: { price, seller: s.wallet! } });
+    },
+    cancelListing: async (label) => patch(label, { listing: undefined }),
+    buyName: async (label) => {
+      if (!s.wallet) throw new Error("Connect a wallet first");
+      patch(label, { owner: s.wallet, listing: undefined, bio: "", links: [] });
+    },
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -145,12 +163,23 @@ function ChainStore({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [primary, setPrimaryState] = useState<string | null>(null);
   const [stats, setStats] = useState<Store["stats"]>(null);
+  const [sales, setSales] = useState<Store["sales"]>([]);
 
   const refresh = useCallback(async () => {
     try {
-      const [n, st] = await Promise.all([chain.loadNames(), chain.burnStats()]);
+      const [n, st, m] = await Promise.all([chain.loadNames(), chain.burnStats(), chain.loadMarket()]);
+      for (const rec of n) {
+        const l = rec.id ? m.listings.get(rec.id) : undefined;
+        if (l && l.seller.toLowerCase() === rec.owner.toLowerCase()) rec.listing = { price: l.price, seller: l.seller };
+      }
       setNames(n);
       setStats(st);
+      setSales(
+        m.sales.flatMap((x) => {
+          const rec = n.find((r) => r.id === x.id);
+          return rec ? [{ label: rec.label, price: x.price, buyer: x.buyer, seller: x.seller }] : [];
+        }),
+      );
       setError(null);
       return n;
     } catch (e) {
@@ -236,6 +265,11 @@ function ChainStore({ children }: { children: React.ReactNode }) {
       after(chain.launch(need(), label, { ...o, firstBuyHype: BigInt(Math.round(o.firstBuyHype * 1e6)) * 10n ** 12n })),
     claimFees: (label) => after(chain.claimFees(need(), idOf(label))),
     withdrawFees: (label) => after(chain.withdrawVaultHype(need(), idOf(label))),
+    marketEnabled: chain.marketEnabled(),
+    sales,
+    listForSale: (label, priceHype) => after(chain.listName(need(), idOf(label), priceHype)),
+    cancelListing: (label) => after(chain.cancelListing(need(), idOf(label))),
+    buyName: (label) => after(chain.buyName(need(), idOf(label))),
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

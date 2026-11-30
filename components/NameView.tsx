@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { config, isPreview } from "@/lib/config";
 import { useStore, type Quote } from "@/lib/store";
-import { formatNative, formatUsd, fullName, normalize, shortAddr, tickerOf, validate } from "@/lib/names";
+import { formatNative, formatUsd, fullName, normalize, shortAddr, validate } from "@/lib/names";
 import { Avatar } from "./Avatar";
 import { useAction } from "./useAction";
+
+const MARKET_FEE = 0.025;
 
 const fmtDate = (d: string) => new Date(d).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
 
@@ -50,6 +52,11 @@ export function NameView({ raw }: { raw: string }) {
             {loading ? "Loading…" : rec ? `Registered ${fmtDate(rec.registeredAt)} · owned by ${shortAddr(rec.owner)}` : "Not registered yet"}
           </p>
         </div>
+        {rec?.listing && (
+          <span className="rounded-full bg-brand-soft px-3 py-1 text-sm font-semibold text-brand-ink sm:ml-auto">
+            For sale · {formatNative(rec.listing.price)}
+          </span>
+        )}
       </div>
       <div className="mt-8">{loading ? null : rec ? <Profile label={label} /> : <Register label={label} />}</div>
     </div>
@@ -82,10 +89,7 @@ function Register({ label }: { label: string }) {
       <div className="card p-6">
         <span className="rounded-full bg-ok-soft px-2.5 py-1 text-xs font-semibold text-ok">available</span>
         <h2 className="mt-4 text-xl font-semibold">Claim {fullName(label)}</h2>
-        <p className="mt-1 text-sm text-ink-2">
-          It becomes an NFT in your wallet. You can launch <span className="font-mono">${tickerOf(label)}</span> from it on{" "}
-          {config.launchpad.name} any time.
-        </p>
+        <p className="mt-1 text-sm text-ink-2">It becomes an NFT in your wallet. You can keep it, use it as your name, or sell it on the market.</p>
 
         <p className="mt-6 text-sm font-medium">Registration period</p>
         <div className="mt-2 flex items-center gap-2">
@@ -130,8 +134,8 @@ function Register({ label }: { label: string }) {
           <div className="flex justify-between text-ink-3"><dt>In {config.chain.nativeSymbol}</dt><dd className="font-mono">{q ? formatNative(q.hype) : "…"}</dd></div>
         </dl>
         <p className="mt-4 text-xs text-ink-3">
-          From a wallet's third name, each new name costs ${config.pricing.extraPerNameAfterTwo} more (included above when it applies). {config.burnShare * 100}% of the fee buys back
-          and burns ${config.burnToken}. Plus {config.chain.name} gas.
+          From a wallet&apos;s third name, each new name costs ${config.pricing.extraPerNameAfterTwo} more (included above when it applies).
+          Plus {config.chain.name} gas.
         </p>
       </div>
     </div>
@@ -139,7 +143,7 @@ function Register({ label }: { label: string }) {
 }
 
 function Profile({ label }: { label: string }) {
-  const { find, wallet, extend, setPrimary, primary, updateProfile, claimFees, withdrawFees } = useStore();
+  const { find, wallet, extend, setPrimary, primary, updateProfile } = useStore();
   const rec = find(label)!;
   const isOwner = !!wallet && wallet.toLowerCase() === rec.owner.toLowerCase();
   const [editing, setEditing] = useState(false);
@@ -217,78 +221,89 @@ function Profile({ label }: { label: string }) {
         </div>
       </div>
 
-      <div className="card h-fit p-6">
-        <p className="font-semibold">Token</p>
-        {rec.token ? (
-          <>
-            <p className="mt-3 font-mono text-3xl font-bold text-brand">${rec.token.ticker}</p>
-            <p className="mt-1 text-sm text-ink-3">Launched {fmtDate(rec.token.launchedAt)} on {config.launchpad.name}</p>
-            {rec.token.marketCapUsd !== undefined && (
-              <dl className="mt-4 space-y-2 text-sm">
-                <div className="flex justify-between"><dt className="text-ink-2">Market cap</dt><dd>{rec.token.marketCapUsd ? formatUsd(rec.token.marketCapUsd) : "—"}</dd></div>
-                <div className="flex justify-between"><dt className="text-ink-2">24h</dt><dd className={(rec.token.change24h ?? 0) >= 0 ? "text-ok" : "text-bad"}>{(rec.token.change24h ?? 0) >= 0 ? "+" : ""}{(rec.token.change24h ?? 0).toFixed(1)}%</dd></div>
-              </dl>
-            )}
-            {rec.token.address && (
-              <a href={`${config.chain.explorer}/token/${rec.token.address}`} target="_blank" rel="noreferrer" className="mt-3 block break-all font-mono text-xs text-ink-3 hover:underline">
-                {rec.token.address}
-              </a>
-            )}
-            <a href={config.launchpad.url} target="_blank" rel="noreferrer" className="btn btn-ghost mt-5 w-full">Trade on {config.launchpad.name} ↗</a>
-            {isOwner && (
-              <div className="mt-4 border-t border-line pt-4 text-sm">
-                <p className="text-ink-2">Creator fees collect in this name&apos;s vault and belong to whoever owns the name.</p>
-                <div className="mt-3 flex gap-2">
-                  <button className="btn btn-ghost flex-1 !py-1.5" disabled={pending !== null} onClick={() => run("claim", () => claimFees(label))}>
-                    {pending === "claim" ? "Claiming…" : "Claim fees"}
-                  </button>
-                  <button className="btn btn-ghost flex-1 !py-1.5" disabled={pending !== null} onClick={() => run("withdraw", () => withdrawFees(label))}>
-                    {pending === "withdraw" ? "Withdrawing…" : "Withdraw HYPE"}
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <p className="mt-2 text-sm text-ink-2">
-              No token yet. The owner can launch <span className="font-mono">${tickerOf(label)}</span> on {config.launchpad.name}.
-            </p>
-            {isOwner && <LaunchForm label={label} />}
-          </>
-        )}
-      </div>
+      <MarketCard label={label} />
     </div>
   );
 }
 
-export function LaunchForm({ label }: { label: string }) {
-  const { launch } = useStore();
-  const [image, setImage] = useState("");
-  const [description, setDescription] = useState("");
-  const [x, setX] = useState("");
-  const [website, setWebsite] = useState("");
-  const [firstBuy, setFirstBuy] = useState("0");
+function MarketCard({ label }: { label: string }) {
+  const { find, wallet, connect, marketEnabled, listForSale, cancelListing, buyName } = useStore();
+  const rec = find(label)!;
+  const isOwner = !!wallet && wallet.toLowerCase() === rec.owner.toLowerCase();
+  const [price, setPrice] = useState(rec.listing ? String(rec.listing.price) : "");
+  const [bought, setBought] = useState(false);
   const { run, pending, error } = useAction();
+  const n = Number(price);
   const field = "w-full rounded-xl border border-line-2 bg-card-2 px-3 py-2 text-sm outline-none focus:border-brand";
 
+  if (!marketEnabled) {
+    return (
+      <div className="card h-fit p-6">
+        <p className="font-semibold">Market</p>
+        <p className="mt-2 text-sm text-ink-2">Buying and selling names is coming soon.</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="mt-4 space-y-2">
-      <input className={field} placeholder="Image URL (ipfs:// or https://)" value={image} onChange={(e) => setImage(e.target.value)} />
-      <textarea className={field} rows={2} placeholder="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
-      <input className={field} placeholder="X link (https://x.com/…)" value={x} onChange={(e) => setX(e.target.value)} />
-      <input className={field} placeholder="Website" value={website} onChange={(e) => setWebsite(e.target.value)} />
-      <label className="block text-xs text-ink-3">
-        First buy ({config.chain.nativeSymbol}, optional)
-        <input className={`${field} mt-1`} inputMode="decimal" value={firstBuy} onChange={(e) => setFirstBuy(e.target.value.replace(/[^0-9.]/g, ""))} />
-      </label>
-      <button
-        className="btn btn-brand w-full"
-        disabled={pending !== null}
-        onClick={() => run("launch", () => launch(label, { image, description, x, website, firstBuyHype: Number(firstBuy) || 0 }))}
-      >
-        {pending === "launch" ? "Confirm in your wallet…" : `Launch $${tickerOf(label)}`}
-      </button>
+    <div className="card h-fit p-6">
+      <p className="font-semibold">Market</p>
+
+      {bought ? (
+        <div className="mt-3 rounded-xl bg-ok-soft p-4 text-sm text-ok">
+          {fullName(label)} is yours now. <Link href="/dashboard" className="font-semibold underline">Open dashboard</Link>
+        </div>
+      ) : rec.listing ? (
+        <>
+          <p className="mt-3 text-sm text-ink-3">Listed for</p>
+          <p className="font-mono text-3xl font-bold text-brand">{formatNative(rec.listing.price)}</p>
+          {isOwner ? (
+            <>
+              <p className="mt-2 text-sm text-ink-2">You receive {formatNative(rec.listing.price * (1 - MARKET_FEE))} after the 2.5% market fee.</p>
+              <label className="mt-4 block text-xs text-ink-3">
+                New price ({config.chain.nativeSymbol})
+                <input className={`${field} mt-1`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ""))} />
+              </label>
+              <div className="mt-3 flex gap-2">
+                <button className="btn btn-brand flex-1 !py-2" disabled={!(n > 0) || pending !== null} onClick={() => run("list", () => listForSale(label, price))}>
+                  {pending === "list" ? "Confirm in wallet…" : "Change price"}
+                </button>
+                <button className="btn btn-ghost flex-1 !py-2" disabled={pending !== null} onClick={() => run("cancel", () => cancelListing(label))}>
+                  {pending === "cancel" ? "Cancelling…" : "Stop selling"}
+                </button>
+              </div>
+            </>
+          ) : !wallet ? (
+            <button className="btn btn-brand mt-5 w-full" disabled={pending !== null} onClick={() => run("connect", connect)}>
+              Connect wallet to buy
+            </button>
+          ) : (
+            <button
+              className="btn btn-brand mt-5 w-full"
+              disabled={pending !== null}
+              onClick={() => run("buy", () => buyName(label)).then((ok) => ok && setBought(true))}
+            >
+              {pending === "buy" ? "Confirm in your wallet…" : `Buy for ${formatNative(rec.listing.price)}`}
+            </button>
+          )}
+          <p className="mt-3 text-xs text-ink-3">The name moves to the buyer and the seller is paid in the same transaction.</p>
+        </>
+      ) : isOwner ? (
+        <>
+          <p className="mt-2 text-sm text-ink-2">Sell this name. It stays in your wallet until someone buys it, and you can stop selling any time.</p>
+          <label className="mt-4 block text-xs text-ink-3">
+            Price ({config.chain.nativeSymbol})
+            <input className={`${field} mt-1`} inputMode="decimal" placeholder="e.g. 5" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9.]/g, ""))} />
+          </label>
+          {n > 0 && <p className="mt-2 text-xs text-ink-3">You receive {formatNative(n * (1 - MARKET_FEE))} after the 2.5% market fee.</p>}
+          <button className="btn btn-brand mt-4 w-full" disabled={!(n > 0) || pending !== null} onClick={() => run("list", () => listForSale(label, price))}>
+            {pending === "list" ? "Confirm in your wallet…" : "List for sale"}
+          </button>
+          <p className="mt-2 text-xs text-ink-3">The first time, your wallet asks twice: once to allow the market to move this name, once to list it.</p>
+        </>
+      ) : (
+        <p className="mt-2 text-sm text-ink-2">Not for sale right now.</p>
+      )}
       <ErrorLine error={error} />
     </div>
   );

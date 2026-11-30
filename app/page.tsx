@@ -14,19 +14,19 @@ const N = config.chain.nativeSymbol;
 const FAQ = [
   {
     q: `What is a .${S} name?`,
-    a: `A readable name on ${config.chain.name}, like gm.${S}, owned as an NFT. It points to your wallet and carries a profile: avatar, bio, links and the token launched from it.`,
+    a: `A readable name on ${config.chain.name}, like gm.${S}, owned as an NFT. It points to your wallet and carries a profile: avatar, bio and links.`,
   },
   {
     q: "How much does a name cost?",
     a: `Names are priced per year in USD and paid in ${N} at the live price. Short names cost more: 3 characters ${formatUsd(config.pricing.byLength[3])}, 4 characters ${formatUsd(config.pricing.byLength[4])}, 5 characters ${formatUsd(config.pricing.byLength[5])}, 6 or more ${formatUsd(config.pricing.default)}. A wallet's first two names cost just that; from the third, each new one costs ${formatUsd(config.pricing.extraPerNameAfterTwo)} more, up to ${config.pricing.maxNamesPerWallet} names. The exact ${N} amount is shown before you sign.`,
   },
   {
-    q: "Where do the fees go?",
-    a: `A splitter contract sends half of every name fee to the team and half to a buyback contract. The buyback contract has no withdraw function: ${N} can only leave it as a swap into $${T}, which goes straight to the burn address in the same transaction.`,
+    q: "Can I sell my name?",
+    a: `Yes. Open your name and choose List for sale with a price in ${N}. It stays in your wallet until someone buys it, and you can stop selling any time. When it sells, the name moves to the buyer and you're paid in the same transaction, minus a 2.5% market fee.`,
   },
   {
-    q: "Can I launch a token from my name?",
-    a: `Yes. The owner of a name can launch its ticker on ${config.launchpad.name}, and the ticker is the name: gm.${S} launches $GM. One token per name, and its creator fees go to whoever owns the name.`,
+    q: "Where do the fees go?",
+    a: `Name fees and market fees go to a splitter contract: half to the team and half to a buyback contract that will buy and burn $${T}. That contract has no withdraw function.`,
   },
   {
     q: "What is a primary name?",
@@ -48,7 +48,7 @@ function Eyebrow({ n, children }: { n: string; children: React.ReactNode }) {
 
 export default function Home() {
   const { names } = useStore();
-  const withToken = names.filter((n) => n.token);
+  const forSale = names.filter((n) => n.listing);
   const chips = names.slice(0, 12);
 
   return (
@@ -57,15 +57,15 @@ export default function Home() {
       <section className="dots relative overflow-hidden">
         <div className="mx-auto max-w-3xl px-5 pb-20 pt-16 text-center sm:pt-24">
           <p className="fade-up mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs text-ink-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-ok" /> Live on {config.chain.name} · tickers on {config.launchpad.name}
+            <span className="h-1.5 w-1.5 rounded-full bg-ok" /> Live on {config.chain.name} mainnet
           </p>
           <h1 className="fade-up text-4xl font-bold tracking-tight sm:text-6xl">
             Your name on {config.chain.name}.
             <br />
-            <span className="text-brand">Your ticker on {config.launchpad.name}.</span>
+            <span className="text-brand">Yours to keep or sell.</span>
           </h1>
           <p className="fade-up mx-auto mt-5 max-w-xl text-lg text-ink-2">
-            Claim a <span className="font-mono">.{S}</span> name, own it as an NFT, and launch its token when you&apos;re ready.
+            Claim a <span className="font-mono">.{S}</span> name, own it as an NFT, and buy or sell names on the market.
           </p>
           <div className="fade-up mx-auto mt-8 max-w-xl">
             <NameSearch large />
@@ -90,33 +90,32 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Feature: one name, one ticker */}
+      {/* Feature: market */}
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 md:grid-cols-2">
         <div>
-          <Eyebrow n="01">Name → token</Eyebrow>
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">One name, one ticker.</h2>
+          <Eyebrow n="01">Market</Eyebrow>
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Buy and sell names.</h2>
           <p className="mt-4 max-w-md text-ink-2">
-            Your .{S} name lives in your wallet as an NFT. When you want, launch its ticker on {config.launchpad.name} straight from
-            the name: <span className="font-mono">gm.{S}</span> launches <span className="font-mono">$GM</span>. Creator fees follow
-            whoever holds the name.
+            Set a price in {N} and your name is for sale, while it stays in your wallet. A buyer pays, and the name moves to them in the
+            same transaction. No escrow, no middleman.
           </p>
+          <Link href="/market" className="btn btn-ghost mt-6">Open the market →</Link>
         </div>
         <div className="card space-y-3 p-5">
-          <div className="flex items-center gap-3 rounded-xl border border-line bg-card-2 p-3">
-            <Avatar label="gm" size={40} />
-            <div className="flex-1">
-              <p className="font-semibold">gm.{S}</p>
-              <p className="text-xs text-ink-3">NFT · primary name</p>
+          {[
+            ["gm", "12"],
+            ["based", "4.5"],
+            ["wagmi", "2"],
+          ].map(([l, p]) => (
+            <div key={l} className="flex items-center gap-3 rounded-xl border border-line bg-card-2 p-3">
+              <Avatar label={l} size={40} />
+              <div className="flex-1">
+                <p className="font-semibold">{l}.{S}</p>
+                <p className="text-xs text-ink-3">NFT · for sale</p>
+              </div>
+              <span className="rounded-lg bg-brand-soft px-2.5 py-1 font-mono text-sm font-semibold text-brand-ink">{p} {N}</span>
             </div>
-            <span className="text-ink-3">→</span>
-            <span className="rounded-lg bg-brand-soft px-2.5 py-1 font-mono font-semibold text-brand-ink">$GM</span>
-          </div>
-          <div className="flex items-center justify-between rounded-xl border border-line p-3 text-sm">
-            <span className="flex items-center gap-2"><span className="h-2 w-2 animate-pulse rounded-full bg-ok" /> $GM launched from gm.{S}</span>
-            <a href={config.launchpad.url} target="_blank" rel="noreferrer" className="font-medium text-brand hover:underline">
-              Trade on {config.launchpad.name} ↗
-            </a>
-          </div>
+          ))}
         </div>
       </section>
 
@@ -185,7 +184,7 @@ export default function Home() {
           <Eyebrow n="04">Profiles</Eyebrow>
           <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">A profile that follows your name.</h2>
           <p className="mt-4 max-w-xl text-ink-2">
-            Every .{S} name gets its own avatar, a bio, links and the token it launched. Same name, same face, in every app that reads it.
+            Every .{S} name gets its own avatar, a bio and links. Same name, same face, in every app that reads it.
           </p>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {names.slice(0, 6).map((n) => (
@@ -196,7 +195,7 @@ export default function Home() {
                     <p className="truncate font-semibold">{fullName(n.label)}</p>
                     <p className="text-xs text-ink-3">Since {new Date(n.registeredAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</p>
                   </div>
-                  {n.token && <span className="ml-auto rounded-md bg-brand-soft px-2 py-0.5 font-mono text-xs font-semibold text-brand-ink">${n.token.ticker}</span>}
+                  {n.listing && <span className="ml-auto rounded-md bg-brand-soft px-2 py-0.5 font-mono text-xs font-semibold text-brand-ink">{formatNative(n.listing.price)}</span>}
                 </div>
                 <p className="mt-3 line-clamp-2 min-h-[2.5rem] text-sm text-ink-2">{n.bio || "No bio yet."}</p>
               </Link>
@@ -207,13 +206,13 @@ export default function Home() {
 
       {/* How it works */}
       <section className="mx-auto max-w-6xl px-5 py-20">
-        <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">From search to ticker in three steps</h2>
+        <h2 className="text-center text-3xl font-bold tracking-tight sm:text-4xl">Three steps</h2>
         <p className="mt-3 text-center text-ink-2">All onchain, on {config.chain.name}. No sign-ups, no forms, no waitlist.</p>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {[
             { t: "Search", d: "Check any name instantly. 3 to 63 characters: a-z, 0-9 and hyphens.", tag: <span className="rounded-full bg-ok-soft px-2.5 py-1 text-xs font-semibold text-ok">montra.{S} · available</span> },
             { t: "Claim", d: `Pay in ${N} at the live price. The name lands in your wallet as an NFT and can be your primary name.`, tag: <span className="font-mono text-sm">{formatUsd(config.pricing.default)} / year</span> },
-            { t: "Launch", d: `Launch the name's ticker on ${config.launchpad.name}. Its creator fees go to whoever owns the name.`, tag: <span className="rounded-md bg-brand-soft px-2 py-0.5 font-mono text-sm font-semibold text-brand-ink">$MONTRA</span> },
+            { t: "Trade", d: `Keep it, or list it for sale in ${N}. Buy other names straight from their owners on the market.`, tag: <span className="rounded-md bg-brand-soft px-2 py-0.5 font-mono text-sm font-semibold text-brand-ink">for sale · 5 {N}</span> },
           ].map((s, i) => (
             <div key={s.t} className="card p-6">
               <p className="font-mono text-sm text-ink-3">0{i + 1}</p>
@@ -229,9 +228,9 @@ export default function Home() {
       <section className="mx-auto max-w-6xl px-5">
         <div className="card dots flex flex-col items-center gap-6 p-10 text-center">
           <p className="max-w-2xl text-2xl font-semibold tracking-tight sm:text-3xl">
-            The naming layer for {config.launchpad.name} tokens:{" "}
-            <span className="text-brand">{names.length === 1 ? "1 name" : `${names.length} names`}</span> and{" "}
-            <span className="text-brand">{withToken.length} tokens launched</span> so far.
+            The naming layer for {config.chain.name}:{" "}
+            <span className="text-brand">{names.length === 1 ? "1 name" : `${names.length} names`}</span> registered and{" "}
+            <span className="text-brand">{forSale.length} for sale</span> right now.
           </p>
           <button className="btn btn-brand" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
             Find yours

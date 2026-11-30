@@ -51,6 +51,10 @@ const show = (id: string, on = true) => $(id).classList.toggle("hidden", !on);
 let account: Address | null = null;
 let artifacts: Artifacts;
 
+/** The live deployment the website uses (lib/deployment.json in the repo), if any. */
+type Live = { registrar: Address; splitter: Address; priceSource: Address; owner?: Address; market?: Address };
+let live: Live | null = null;
+
 function provider() {
   if (!window.ethereum) throw new Error("Wallet tidak ditemukan. Buka halaman ini di browser yang ada MetaMask/Rabby, atau di browser bawaan aplikasi MetaMask.");
   return window.ethereum;
@@ -119,8 +123,14 @@ async function connect() {
     const team = $<HTMLInputElement>("team");
     if (!team.value) team.value = account;
     show("step-connect", false);
-    show("step-config");
-    renderProgress();
+    if (live) {
+      show("step-live");
+      show("step-price");
+      checkMarket();
+    } else {
+      show("step-config");
+      renderProgress();
+    }
     loadPrice();
   } catch (e) {
     setError(errText(e));
@@ -140,6 +150,7 @@ async function loadPrice() {
     const mids = (await r.json()) as Record<string, string>;
     if (mids.HYPE) {
       input.value = Number(mids.HYPE).toFixed(2);
+      $<HTMLInputElement>("price-update").value = input.value;
       $("price-note").textContent = "Harga live dari Hyperliquid.";
       return;
     }
@@ -269,6 +280,7 @@ function result() {
 function showResult() {
   show("step-config", false);
   show("step-done");
+  show("step-price");
   const json = JSON.stringify(result(), null, 2);
   $<HTMLTextAreaElement>("result").value = json;
   $("registrar-link").setAttribute("href", `${EXPLORER}/address/${saved().registrar}`);
@@ -292,12 +304,13 @@ async function updatePrice() {
   setError(null);
   const s = saved();
   const priceUsd = Number($<HTMLInputElement>("price-update").value);
-  if (!s.priceSource) return setError("Belum ada deploy dari wallet ini.");
+  const priceSource = s.priceSource ?? live?.priceSource;
+  if (!priceSource) return setError("Belum ada deploy dari wallet ini.");
   if (!(priceUsd > 0)) return setError("Isi harga HYPE dalam USD.");
   try {
     await ensureChain();
     const hash = await sendTx({
-      to: s.priceSource as Address,
+      to: priceSource as Address,
       data: encodeFunctionData({ abi: artifacts.ManualPriceSource.abi, functionName: "update", args: [parseEther(priceUsd.toFixed(6))] }),
     });
     await pub().waitForTransactionReceipt({ hash });
@@ -309,8 +322,66 @@ async function updatePrice() {
 
 // ------------------------------------------------------------------ boot
 
+// ------------------------------------------------------------ marketplace
+
+const marketKey = () => `montraid-market-${account}`;
+
+async function checkMarket() {
+  const status = $("market-status");
+  let addr = live?.market;
+  try {
+    addr = addr ?? (localStorage.getItem(marketKey()) as Address | null) ?? undefined;
+  } catch {}
+  if (addr && (await exists(addr))) {
+    status.textContent = "Marketplace sudah terpasang.";
+    $("market-address").textContent = addr;
+    show("market-done", !live?.market);
+    return;
+  }
+  if (live?.owner && live.owner.toLowerCase() !== account!.toLowerCase()) {
+    status.textContent = `Hubungkan wallet admin (${live.owner.slice(0, 6)}…${live.owner.slice(-4)}) untuk memasang marketplace.`;
+    return;
+  }
+  status.textContent =
+    "Belum terpasang. Pemilik nama bisa menjual namanya dengan harga dalam HYPE; 2,5% dari setiap penjualan masuk ke pembagi biaya (50% tim, 50% burn).";
+  show("deploy-market");
+}
+
+async function deployMarket() {
+  setError(null);
+  const btn = $<HTMLButtonElement>("deploy-market");
+  btn.disabled = true;
+  btn.textContent = "Konfirmasi di wallet…";
+  try {
+    await ensureChain();
+    const a = artifacts.NameMarket;
+    const hash = await sendTx({ data: encodeDeployData({ abi: a.abi, bytecode: a.bytecode, args: [account, live!.registrar, live!.splitter, 250n] }) });
+    const r = await pub().waitForTransactionReceipt({ hash });
+    if (r.status !== "success" || !r.contractAddress) throw new Error("Deploy marketplace gagal");
+    try {
+      localStorage.setItem(marketKey(), r.contractAddress);
+    } catch {}
+    show("deploy-market", false);
+    $("market-status").textContent = "Marketplace sudah terpasang.";
+    $("market-address").textContent = r.contractAddress;
+    show("market-done");
+  } catch (e) {
+    setError(errText(e));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Pasang marketplace (1 transaksi)";
+  }
+}
+
 async function boot() {
   artifacts = await (await fetch("artifacts.json")).json();
+  try {
+    const params = new URLSearchParams(location.search);
+    const url = params.get("deployment") || "../lib/deployment.json";
+    const r = await fetch(url);
+    if (r.ok) live = await r.json();
+  } catch {}
+  $("deploy-market").addEventListener("click", deployMarket);
   $("connect").addEventListener("click", connect);
   $("deploy").addEventListener("click", deploy);
   $("copy").addEventListener("click", copyResult);

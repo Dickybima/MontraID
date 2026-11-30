@@ -92,14 +92,25 @@
     <p style="margin-top:14px">Langkah terakhir: klik <b>Salin</b>, lalu kirim teks di bawah ke Claude di chat. Website akan disambungkan ke kontrak ini.</p>
     <textarea id="result" readonly></textarea>
     <button id="copy">Salin</button>
+  </section>
 
-    <details>
-      <summary>Perbarui harga HYPE (nanti, kalau perlu)</summary>
-      <p class="hint">Harga nama dihitung dalam USD lalu dibayar dengan HYPE. Harga HYPE yang tercatat berlaku 30 hari. Perbarui di sini kapan saja, terutama kalau harga HYPE sudah banyak berubah.</p>
-      <input id="price-update" inputmode="decimal" placeholder="Harga HYPE dalam USD" />
-      <button id="price-update-btn" class="ghost">Perbarui harga</button>
-      <div id="price-update-note" class="hint"></div>
-    </details>
+  <section id="step-live" class="card hidden">
+    <h2>MontraID sudah terpasang ✓</h2>
+    <p>Kontrak utama sudah aktif di Elysium mainnet dan website sudah tersambung.</p>
+    <h2 style="margin-top:20px">Marketplace jual-beli nama</h2>
+    <p id="market-status">Memeriksa…</p>
+    <button id="deploy-market" class="hidden">Pasang marketplace (1 transaksi)</button>
+    <div id="market-done" class="hidden">
+      <div class="ok">Marketplace terpasang di <span id="market-address" style="font-family:ui-monospace,monospace;overflow-wrap:anywhere"></span>. Kabari Claude di chat: "marketplace sudah terpasang".</div>
+    </div>
+  </section>
+
+  <section id="step-price" class="card hidden">
+    <h2>Perbarui harga HYPE</h2>
+    <p class="hint">Harga nama dihitung dalam USD lalu dibayar dengan HYPE. Harga HYPE yang tercatat berlaku 30 hari. Perbarui di sini sebelum lewat 30 hari, atau kalau harga HYPE sudah banyak berubah. Hanya wallet admin yang bisa.</p>
+    <input id="price-update" inputmode="decimal" placeholder="Harga HYPE dalam USD" />
+    <button id="price-update-btn" class="ghost">Perbarui harga</button>
+    <div id="price-update-note" class="hint"></div>
   </section>
 
   <div id="error" class="error hidden" role="alert"></div>

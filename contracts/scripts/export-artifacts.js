@@ -11,6 +11,7 @@ const want = {
   FeeSplitter: "FeeSplitter",
   MontraController: "MontraController",
   MontraLaunchpad: "MontraLaunchpad",
+  NameMarket: "NameMarket",
 };
 
 const out = {};

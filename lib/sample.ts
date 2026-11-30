@@ -9,6 +9,8 @@ export type NameRecord = {
   bio: string;
   links: { kind: "x" | "github" | "web" | "farcaster"; value: string }[];
   token?: { ticker: string; launchedAt: string; address?: string; marketCapUsd?: number; change24h?: number };
+  /** Set when the name is listed for sale (price in HYPE). */
+  listing?: { price: number; seller: string };
 };
 
 const A = "0x7a3F9b21C4e0D5a6B8f1e2D3c4B5a69788c1D2e3";
@@ -49,8 +51,9 @@ export const SAMPLE_NAMES: NameRecord[] = [
   },
   {
     label: "pixel", owner: B, registeredAt: "2026-11-20", expiresAt: "2027-11-20",
-    bio: "Draws one square at a time. Token soon.",
+    bio: "Draws one square at a time.",
     links: [{ kind: "x", value: "pixel_montra" }],
+    listing: { price: 25, seller: B },
   },
   {
     label: "elysium", owner: C, registeredAt: "2026-11-21", expiresAt: "2029-11-21",
@@ -62,6 +65,7 @@ export const SAMPLE_NAMES: NameRecord[] = [
     label: "anon", owner: D, registeredAt: "2026-11-23", expiresAt: "2027-11-23",
     bio: "",
     links: [],
+    listing: { price: 8.5, seller: D },
   },
   {
     label: "wagmi", owner: A, registeredAt: "2026-11-25", expiresAt: "2027-11-25",
@@ -73,6 +77,7 @@ export const SAMPLE_NAMES: NameRecord[] = [
     label: "agent", owner: B, registeredAt: "2026-11-27", expiresAt: "2027-11-27",
     bio: "An onchain agent with a name instead of a hex string.",
     links: [{ kind: "web", value: "agent.example" }],
+    listing: { price: 3, seller: B },
   },
   {
     label: "budi", owner: C, registeredAt: "2026-11-28", expiresAt: "2027-11-28",

@@ -85,7 +85,7 @@ export function NameSearch({ autoFocus, onPick, large }: { autoFocus?: boolean; 
                 <p className="truncate font-semibold">{fullName(label)}</p>
                 <p className="text-sm text-ink-3">
                   {taken
-                    ? `Owned by ${shortAddr(taken.owner)}${taken.token ? ` · $${taken.token.ticker}` : ""}`
+                    ? `Owned by ${shortAddr(taken.owner)}${taken.listing ? ` · for sale ${formatNative(taken.listing.price)}` : ""}`
                     : `${formatUsd(yearlyUsd(label))} / year · ${formatNative(usdToNative(yearlyUsd(label)))}`}
                 </p>
               </div>

@@ -5,9 +5,9 @@ import { useMemo, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { config } from "@/lib/config";
 import { useStore } from "@/lib/store";
-import { formatUsd, fullName, shortAddr } from "@/lib/names";
+import { formatNative, fullName, shortAddr } from "@/lib/names";
 
-type Filter = "all" | "token" | "none";
+type Filter = "all" | "sale" | "none";
 type Sort = "new" | "old" | "az";
 
 export default function Explore() {
@@ -17,10 +17,10 @@ export default function Explore() {
   const [q, setQ] = useState("");
 
   const owners = new Set(names.map((n) => n.owner.toLowerCase())).size;
-  const tokens = names.filter((n) => n.token).length;
+  const forSale = names.filter((n) => n.listing).length;
 
   const list = useMemo(() => {
-    let l = names.filter((n) => (filter === "all" ? true : filter === "token" ? !!n.token : !n.token));
+    let l = names.filter((n) => (filter === "all" ? true : filter === "sale" ? !!n.listing : !n.listing));
     if (q) l = l.filter((n) => n.label.includes(q.toLowerCase()));
     return [...l].sort((a, b) =>
       sort === "az" ? a.label.localeCompare(b.label) : sort === "new" ? b.registeredAt.localeCompare(a.registeredAt) : a.registeredAt.localeCompare(b.registeredAt),
@@ -29,20 +29,20 @@ export default function Explore() {
 
   const tabs: [Filter, string, number][] = [
     ["all", "All names", names.length],
-    ["token", "With a token", tokens],
-    ["none", "No token yet", names.length - tokens],
+    ["sale", "For sale", forSale],
+    ["none", "Not for sale", names.length - forSale],
   ];
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-10">
       <p className="font-mono text-xs uppercase tracking-wider text-brand">Explorer</p>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Every .{config.suffix} name, every token</h1>
+      <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Every .{config.suffix} name</h1>
       <p className="mt-3 max-w-2xl text-ink-2">
-        All names registered on MontraID and the tokens launched from them. Each token trades on {config.launchpad.name}.
+        All names registered on MontraID. Names marked for sale can be bought on the spot.
       </p>
 
       <div className="mt-8 grid grid-cols-3 gap-3">
-        {[["Names registered", names.length], ["Tokens launched", tokens], ["Owners", owners]].map(([k, v]) => (
+        {[["Names registered", names.length], ["For sale", forSale], ["Owners", owners]].map(([k, v]) => (
           <div key={k} className="card p-4">
             <p className="text-xs text-ink-3 sm:text-sm">{k}</p>
             <p className="mt-1 text-2xl font-bold">{v}</p>
@@ -84,13 +84,10 @@ export default function Explore() {
               <p className="truncate font-semibold">{fullName(n.label)}</p>
               <p className="text-xs text-ink-3">{shortAddr(n.owner)} · {n.registeredAt}</p>
             </div>
-            {n.token ? (
-              <div className="text-right">
-                <p className="font-mono text-sm font-semibold text-brand">${n.token.ticker}</p>
-                <p className="text-xs text-ink-3">{n.token.marketCapUsd ? formatUsd(n.token.marketCapUsd) : "live"}</p>
-              </div>
+            {n.listing ? (
+              <span className="rounded-full bg-brand-soft px-2.5 py-1 font-mono text-xs font-semibold text-brand-ink">{formatNative(n.listing.price)}</span>
             ) : (
-              <span className="text-xs text-ink-3">no token</span>
+              <span className="text-xs text-ink-3">expires {n.expiresAt}</span>
             )}
           </Link>
         ))}

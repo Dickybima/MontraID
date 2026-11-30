@@ -7,7 +7,7 @@ import { config, isPreview } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: `MontraID · .${config.suffix} names on ${config.chain.name}`,
-  description: `Claim a .${config.suffix} name on ${config.chain.name}, own it as an NFT, and launch its ticker on ${config.launchpad.name}. Half of every fee buys back and burns $${config.burnToken}.`,
+  description: `Claim a .${config.suffix} name on ${config.chain.name}, own it as an NFT, and buy or sell names on the market.`,
   icons: { icon: "/icon.svg" },
 };
 

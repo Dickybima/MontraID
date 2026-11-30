@@ -11,7 +11,7 @@ import { NameSearch } from "./NameSearch";
 
 const NAV = [
   { href: "/explore", label: "Explore" },
-  { href: "/launch", label: "Launch" },
+  { href: "/market", label: "Market" },
   { href: "/burn", label: "Analytics" },
 ];
 

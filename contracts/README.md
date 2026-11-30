@@ -11,6 +11,7 @@ Solidity 0.8.26, OpenZeppelin 5, Hardhat.
 | `FeeSplitter` | Immutable 50/50 split: `BuybackBurner` / team. |
 | `BuybackBurner` | No withdraw. Swaps HYPE for the burn token on its Uniswap v4 pool (Montra pool) and sends the output to `0x…dEaD` in the same transaction. Keeper-run with `minOut`. Pool set once. |
 | `MontraLaunchpad` | Owner of a name launches its ticker on Montra (`budi.montra` → `$BUDI`), one per name. 100% of the creator-fee share goes to the name's `NameVault`. `claimFees(id)` pulls accrued fees into the vault. |
+| `NameMarket` | Fixed-price marketplace for names in HYPE. Non-custodial (per-name approval, cleared on any transfer, so stale listings can't revive). Exact-price buys; 2.5% fee (max 10%) to the splitter. |
 | `NameVault` | Per-name clone. Only the *current* name owner can withdraw or call out, so fees follow the name when it's sold. |
 
 ## Montra integration

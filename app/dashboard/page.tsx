@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { config } from "@/lib/config";
 import { useStore } from "@/lib/store";
-import { fullName, shortAddr } from "@/lib/names";
+import { formatNative, fullName, shortAddr } from "@/lib/names";
 import { useAction } from "@/components/useAction";
 
 export default function Dashboard() {
@@ -51,7 +51,7 @@ export default function Dashboard() {
                 <Link href={`/${fullName(n.label)}`} className="font-semibold hover:underline">{fullName(n.label)}</Link>
                 <p className="text-xs text-ink-3">
                   Expires {n.expiresAt}
-                  {n.token && <> · <span className="font-mono text-brand">${n.token.ticker}</span></>}
+                  {n.listing && <> · <span className="font-mono text-brand">for sale {formatNative(n.listing.price)}</span></>}
                 </p>
               </div>
               <div className="flex gap-2">

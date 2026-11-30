@@ -10,15 +10,15 @@ export function Footer() {
           <Logo />
           <p className="text-sm text-ink-3">
             .{config.suffix} names on {config.chain.name}, paid in {config.chain.nativeSymbol} and owned as NFTs.
-            Tickers launch on {config.launchpad.name}. An independent project, not affiliated with Kinetiq,
-            Elysium or {config.launchpad.name}. Nothing here is financial advice.
+            Buy and sell them on the market. An independent project, not affiliated with Kinetiq or
+            Elysium. Nothing here is financial advice.
           </p>
         </div>
         <nav className="space-y-2 text-sm">
           <p className="font-semibold">App</p>
           <Link className="block text-ink-2 hover:text-ink" href="/">Search</Link>
           <Link className="block text-ink-2 hover:text-ink" href="/explore">Explore</Link>
-          <Link className="block text-ink-2 hover:text-ink" href="/launch">Launch</Link>
+          <Link className="block text-ink-2 hover:text-ink" href="/market">Market</Link>
           <Link className="block text-ink-2 hover:text-ink" href="/burn">Analytics</Link>
         </nav>
         <nav className="space-y-2 text-sm">

@@ -6,6 +6,7 @@ import {
   custom,
   defineChain,
   encodeFunctionData,
+  parseEther,
   fallback,
   http,
   parseAbi,
@@ -62,6 +63,21 @@ export const abi = {
   ]),
   vault: parseAbi(["function withdraw(address token, address to, uint256 amount)"]),
   burner: parseAbi(["function totalBurned() view returns (uint256)", "function totalSpent() view returns (uint256)"]),
+  market: parseAbi([
+    "event Listed(uint256 indexed id, address indexed seller, uint256 price)",
+    "event Cancelled(uint256 indexed id, address indexed seller)",
+    "event Sold(uint256 indexed id, address indexed seller, address indexed buyer, uint256 price, uint256 fee)",
+    "function listings(uint256 id) view returns (address seller, uint256 price)",
+    "function isValid(uint256 id) view returns (bool)",
+    "function feeBps() view returns (uint256)",
+    "function list(uint256 id, uint256 price)",
+    "function cancel(uint256 id)",
+    "function buy(uint256 id) payable",
+  ]),
+  erc721: parseAbi([
+    "function getApproved(uint256 id) view returns (address)",
+    "function approve(address to, uint256 id)",
+  ]),
 };
 
 export const YEAR = 365n * 24n * 3600n;
@@ -75,7 +91,7 @@ const dateOf = (secs: bigint) => new Date(Number(secs) * 1000).toISOString().sli
 
 /** Scans logs from the deploy block in chunks (public RPCs cap the range per request). */
 async function scanLogs<T>(fetchRange: (from: bigint, to: bigint) => Promise<T[]>): Promise<T[]> {
-  const head = await publicClient.getBlockNumber();
+  const head = await publicClient.getBlockNumber({ cacheTime: 0 }); // no cache: must include the block of a tx we just sent
   const out: T[] = [];
   const step = 100_000n;
   for (let from = BigInt(c().deployBlock); from <= head; from += step) {
@@ -167,6 +183,60 @@ export async function renewQuote(label: string, years: number) {
 export async function primaryLabel(account: Address, names: NameRecord[]) {
   const id = await publicClient.readContract({ address: c().resolver, abi: abi.resolver, functionName: "primaryId", args: [account] });
   return id === 0n ? null : (names.find((n) => n.id === id.toString())?.label ?? null);
+}
+
+// ------------------------------------------------------------------ market
+
+export const marketEnabled = () => !!config.contracts?.market;
+
+export type ListingInfo = { price: number; priceWei: string; seller: string };
+export type SaleInfo = { id: string; price: number; seller: string; buyer: string; block: string };
+
+/** Active, still-valid listings by name id, plus recent sales. */
+export async function loadMarket(): Promise<{ listings: Map<string, ListingInfo>; sales: SaleInfo[] }> {
+  const listings = new Map<string, ListingInfo>();
+  const k = c();
+  if (!k.market) return { listings, sales: [] };
+  const market = k.market;
+  const [listed, sold] = await Promise.all([
+    scanLogs((fromBlock, toBlock) => publicClient.getContractEvents({ address: market, abi: abi.market, eventName: "Listed", fromBlock, toBlock })),
+    scanLogs((fromBlock, toBlock) => publicClient.getContractEvents({ address: market, abi: abi.market, eventName: "Sold", fromBlock, toBlock })),
+  ]);
+  const ids = [...new Set(listed.map((l) => l.args.id!))];
+  await Promise.all(
+    ids.map(async (id) => {
+      const [valid, [seller, price]] = await Promise.all([
+        publicClient.readContract({ address: market, abi: abi.market, functionName: "isValid", args: [id] }),
+        publicClient.readContract({ address: market, abi: abi.market, functionName: "listings", args: [id] }),
+      ]);
+      if (valid) listings.set(id.toString(), { price: Number(price) / 1e18, priceWei: price.toString(), seller });
+    }),
+  );
+  const sales = sold
+    .map((s) => ({ id: s.args.id!.toString(), price: Number(s.args.price!) / 1e18, seller: s.args.seller!, buyer: s.args.buyer!, block: s.blockNumber.toString() }))
+    .reverse();
+  return { listings, sales };
+}
+
+/** Approves the market for this one name (if needed), then lists it. Two wallet prompts the first time. */
+export async function listName(account: Address, id: string, priceHype: string) {
+  const k = c();
+  const price = parseEther(priceHype);
+  if (price <= 0n) throw new Error("Enter a price above 0");
+  const approved = await publicClient.readContract({ address: k.registrar, abi: abi.erc721, functionName: "getApproved", args: [BigInt(id)] });
+  if (approved.toLowerCase() !== k.market!.toLowerCase()) {
+    await send(account, { address: k.registrar, abi: abi.erc721, functionName: "approve", args: [k.market!, BigInt(id)] });
+  }
+  return send(account, { address: k.market!, abi: abi.market, functionName: "list", args: [BigInt(id), price] });
+}
+
+export async function cancelListing(account: Address, id: string) {
+  return send(account, { address: c().market!, abi: abi.market, functionName: "cancel", args: [BigInt(id)] });
+}
+
+export async function buyName(account: Address, id: string) {
+  const [, price] = await publicClient.readContract({ address: c().market!, abi: abi.market, functionName: "listings", args: [BigInt(id)] });
+  return send(account, { address: c().market!, abi: abi.market, functionName: "buy", args: [BigInt(id)], value: price });
 }
 
 export async function burnStats() {
