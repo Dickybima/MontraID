@@ -21,10 +21,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Skip until deployed
+      - name: Skip until deployed and a key is set
         id: check
+        env:
+          HAS_KEY: ${{ secrets.KEEPER_KEY != '' || secrets.DEPLOYER_KEY != '' }}
         run: |
-          if [ -f deployments/elysium.json ]; then echo "deployed=1" >> "$GITHUB_OUTPUT"; else echo "Not deployed yet."; fi
+          if [ ! -f deployments/elysium.json ]; then echo "Not deployed yet."; exit 0; fi
+          if [ "$HAS_KEY" != "true" ]; then echo "No KEEPER_KEY secret: update the price from the deploy page instead."; exit 0; fi
+          echo "deployed=1" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v4
         if: steps.check.outputs.deployed == '1'
