@@ -6,7 +6,10 @@ import {
   createWalletClient,
   custom,
   defineChain,
+  encodeDeployData,
+  encodeFunctionData,
   formatEther,
+  http,
   getAddress,
   isAddress,
   parseEther,
@@ -52,8 +55,31 @@ function provider() {
   if (!window.ethereum) throw new Error("Wallet tidak ditemukan. Buka halaman ini di browser yang ada MetaMask/Rabby, atau di browser bawaan aplikasi MetaMask.");
   return window.ethereum;
 }
-const pub = () => createPublicClient({ chain: elysium, transport: custom(provider()), pollingInterval: 1000 });
+// Reads, gas estimates and receipts go straight to the Elysium RPC: some wallets (e.g. OKX) can't
+// estimate gas on Elysium themselves, so every transaction is sent with gas and fees filled in.
+// `?rpc=` overrides the RPC (used for testing against a local fork).
+const RPC_URL = new URLSearchParams(location.search).get("rpc") || RPC;
+const rpcClient = createPublicClient({ chain: elysium, transport: http(RPC_URL), pollingInterval: 1000 });
+const pub = () => rpcClient;
 const wal = () => createWalletClient({ account: account!, chain: elysium, transport: custom(provider()) });
+
+/** Sends a fully specified transaction (gas + EIP-1559 fees), so the wallet only has to sign. */
+async function sendTx(tx: { to?: Address; data: Hex }) {
+  const gasEstimate = await rpcClient.estimateGas({ account: account!, to: tx.to, data: tx.data });
+  const block = await rpcClient.getBlock();
+  const base = block.baseFeePerGas ?? (await rpcClient.getGasPrice());
+  const maxPriorityFeePerGas = 1_000_000n; // 0.001 gwei
+  const maxFeePerGas = base * 2n + maxPriorityFeePerGas;
+  return wal().sendTransaction({
+    account: account!,
+    chain: elysium,
+    to: tx.to ?? null,
+    data: tx.data,
+    gas: (gasEstimate * 13n) / 10n,
+    maxFeePerGas,
+    maxPriorityFeePerGas,
+  });
+}
 
 function setError(msg: string | null) {
   $("error").textContent = msg ?? "";
@@ -161,7 +187,7 @@ function renderProgress(active?: string) {
 
 async function deployOne(name: string, args: unknown[]) {
   const a = artifacts[name];
-  const hash = await wal().deployContract({ abi: a.abi, bytecode: a.bytecode, args, account: account!, chain: elysium });
+  const hash = await sendTx({ data: encodeDeployData({ abi: a.abi, bytecode: a.bytecode, args }) });
   const r = await pub().waitForTransactionReceipt({ hash });
   if (r.status !== "success" || !r.contractAddress) throw new Error(`Deploy ${name} gagal`);
   return { address: r.contractAddress, block: r.blockNumber };
@@ -206,13 +232,9 @@ async function deploy() {
     await step("controller", () => deployOne("MontraController", [owner, s.registrar, s.resolver, s.priceSource, s.splitter]));
     await step("launchpad", () => deployOne("MontraLaunchpad", [owner, s.registrar, MONTRA_LAUNCHER, MONTRA_HOOK]));
     await step("wire", async () => {
-      const hash = await wal().writeContract({
-        address: s.registrar as Address,
-        abi: artifacts.MontraRegistrar.abi,
-        functionName: "setController",
-        args: [s.controller, true],
-        account: account!,
-        chain: elysium,
+      const hash = await sendTx({
+        to: s.registrar as Address,
+        data: encodeFunctionData({ abi: artifacts.MontraRegistrar.abi, functionName: "setController", args: [s.controller, true] }),
       });
       const r = await pub().waitForTransactionReceipt({ hash });
       if (r.status !== "success") throw new Error("setController gagal");
@@ -274,13 +296,9 @@ async function updatePrice() {
   if (!(priceUsd > 0)) return setError("Isi harga HYPE dalam USD.");
   try {
     await ensureChain();
-    const hash = await wal().writeContract({
-      address: s.priceSource as Address,
-      abi: artifacts.ManualPriceSource.abi,
-      functionName: "update",
-      args: [parseEther(priceUsd.toFixed(6))],
-      account: account!,
-      chain: elysium,
+    const hash = await sendTx({
+      to: s.priceSource as Address,
+      data: encodeFunctionData({ abi: artifacts.ManualPriceSource.abi, functionName: "update", args: [parseEther(priceUsd.toFixed(6))] }),
     });
     await pub().waitForTransactionReceipt({ hash });
     $("price-update-note").textContent = `Harga diperbarui ke $${priceUsd}.`;

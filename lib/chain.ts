@@ -5,6 +5,7 @@ import {
   createWalletClient,
   custom,
   defineChain,
+  encodeFunctionData,
   fallback,
   http,
   parseAbi,
@@ -226,7 +227,19 @@ type WriteReq = { address: Address; abi: Abi; functionName: string; args?: reado
 async function send(account: Address, req: WriteReq) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { request } = await publicClient.simulateContract({ ...(req as any), account });
-  const hash = await (await wallet(account)).writeContract(request);
+  // Fill in gas and fees from the Elysium RPC: some wallets (e.g. OKX) fail to estimate on Elysium
+  // and then refuse to confirm. With everything filled in, the wallet only has to sign.
+  const data = encodeFunctionData({ abi: req.abi, functionName: req.functionName, args: req.args } as never);
+  const gas = await publicClient.estimateGas({ account, to: req.address, data, value: req.value });
+  const block = await publicClient.getBlock();
+  const base = block.baseFeePerGas ?? (await publicClient.getGasPrice());
+  const maxPriorityFeePerGas = 1_000_000n; // 0.001 gwei
+  const hash = await (await wallet(account)).writeContract({
+    ...request,
+    gas: (gas * 13n) / 10n,
+    maxFeePerGas: base * 2n + maxPriorityFeePerGas,
+    maxPriorityFeePerGas,
+  } as never);
   const r = await publicClient.waitForTransactionReceipt({ hash });
   if (r.status !== "success") throw new Error("Transaction reverted");
   return hash;
