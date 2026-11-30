@@ -30,6 +30,8 @@ const fromEnv = process.env.NEXT_PUBLIC_MONTRAID_CONTRACTS
 export const config = {
   appName: "MontraID",
   siteUrl: "https://montraid.com",
+  // Privy app id (public, safe to ship). Allowed origins are set in the Privy dashboard.
+  privyAppId: process.env.NEXT_PUBLIC_PRIVY_APP_ID || "cmx3ed25z03a70gk0ks7k7uj8",
   x: { handle: "MontraID_", url: "https://x.com/MontraID_" },
   suffix: "montra",
   // Token bought back and burned with half of every name fee. Placeholder ticker until it launches.

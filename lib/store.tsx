@@ -5,13 +5,13 @@
 //  - on-chain: names read from the MontraID contracts on Elysium, actions sent from the user's wallet
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { Address } from "viem";
+import type { Address, EIP1193Provider } from "viem";
 import { SAMPLE_NAMES, SAMPLE_STATS, PREVIEW_WALLET, type NameRecord } from "./sample";
 import { priceUsd, tickerOf, usdToNative } from "./names";
 import { isPreview } from "./config";
 import * as chain from "./chain";
-import { findWallet, type DetectedWallet } from "./wallets";
-import { WalletModal } from "@/components/WalletModal";
+import { usePrivy, useWallets, type ConnectedWallet } from "@privy-io/react-auth";
+import { MontraPrivyProvider } from "./privy";
 
 export type Quote = { usd: number; hype: number };
 export type LaunchOptions = { image: string; description: string; x: string; website: string; firstBuyHype: number };
@@ -46,7 +46,13 @@ type Store = {
 const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  return isPreview ? <PreviewStore>{children}</PreviewStore> : <ChainStore>{children}</ChainStore>;
+  return isPreview ? (
+    <PreviewStore>{children}</PreviewStore>
+  ) : (
+    <MontraPrivyProvider>
+      <ChainStore>{children}</ChainStore>
+    </MontraPrivyProvider>
+  );
 }
 
 export function useStore() {
@@ -156,8 +162,6 @@ function PreviewStore({ children }: { children: React.ReactNode }) {
 
 // ------------------------------------------------------------------ on-chain
 
-const WALLET_KEY = "montraid-wallet";
-
 function ChainStore({ children }: { children: React.ReactNode }) {
   const [wallet, setWallet] = useState<Address | null>(null);
   const [names, setNames] = useState<NameRecord[]>([]);
@@ -166,8 +170,9 @@ function ChainStore({ children }: { children: React.ReactNode }) {
   const [primary, setPrimaryState] = useState<string | null>(null);
   const [stats, setStats] = useState<Store["stats"]>(null);
   const [sales, setSales] = useState<Store["sales"]>([]);
-  const [picker, setPicker] = useState(false);
-  const pickerDone = useRef<(() => void) | null>(null);
+  const { ready, authenticated, login, logout, connectWallet } = usePrivy();
+  const { wallets, ready: walletsReady } = useWallets();
+  const waiting = useRef<(() => void) | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -194,49 +199,38 @@ function ChainStore({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Follow account switches in whichever wallet is connected.
-  const listenTo = useCallback((w: DetectedWallet) => {
-    const onAccounts = (a: unknown) => setWallet(((a as Address[])[0] as Address) ?? null);
-    w.provider.on?.("accountsChanged", onAccounts);
-  }, []);
-
   useEffect(() => {
     refresh();
-    // Reconnect silently to the wallet picked last time, if it already authorised this site.
-    let rdns: string | null = null;
-    try {
-      rdns = localStorage.getItem(WALLET_KEY);
-    } catch {}
-    if (rdns) {
-      findWallet(rdns)
-        .then(async (w) => {
-          if (!w) return;
-          const a = await chain.resumeWallet(w.provider);
-          if (a) {
-            setWallet(a);
-            listenTo(w);
-          }
-        })
-        .catch(() => {});
-    }
-  }, [refresh, listenTo]);
+  }, [refresh]);
 
-  const pick = async (w: DetectedWallet) => {
-    const a = await chain.connectWallet(w.provider);
-    setWallet(a);
-    listenTo(w);
-    try {
-      localStorage.setItem(WALLET_KEY, w.info.rdns);
-    } catch {}
-    setPicker(false);
-    pickerDone.current?.();
-    pickerDone.current = null;
-  };
-  const closePicker = () => {
-    setPicker(false);
-    pickerDone.current?.();
-    pickerDone.current = null;
-  };
+  // The active wallet is the first one Privy lists (the most recently connected), once logged in.
+  // An external wallet is preferred over the embedded one when both exist.
+  const active: ConnectedWallet | undefined = authenticated
+    ? (wallets.find((w) => w.walletClientType !== "privy") ?? wallets[0])
+    : undefined;
+
+  useEffect(() => {
+    let live = true;
+    if (!ready || !walletsReady) return;
+    if (!active) {
+      chain.disconnectWallet();
+      setWallet(null);
+      return;
+    }
+    active
+      .getEthereumProvider()
+      .then((provider) => chain.resumeWallet(provider as unknown as EIP1193Provider))
+      .then((a) => {
+        if (!live) return;
+        setWallet((a ?? (active.address as Address)) as Address);
+        waiting.current?.();
+        waiting.current = null;
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [ready, walletsReady, active?.address, active]);
 
   useEffect(() => {
     if (!wallet) return setPrimaryState(null);
@@ -267,18 +261,26 @@ function ChainStore({ children }: { children: React.ReactNode }) {
 
   const value: Store = {
     wallet,
-    // Opens the wallet picker; resolves once a wallet is connected or the picker is closed.
+    // Opens Privy: login when logged out, or "connect a wallet" when logged in without one.
+    // Resolves once a wallet is active (or right away; the UI updates when it connects).
     connect: () =>
       new Promise<void>((resolve) => {
-        pickerDone.current = resolve;
-        setPicker(true);
+        waiting.current = resolve;
+        if (!authenticated) login();
+        else if (!active) connectWallet();
+        else resolve();
+        // Don't leave a button spinning if the user closes the Privy window.
+        setTimeout(() => {
+          if (waiting.current === resolve) {
+            waiting.current = null;
+            resolve();
+          }
+        }, 1500);
       }),
     disconnect: () => {
       chain.disconnectWallet();
       setWallet(null);
-      try {
-        localStorage.removeItem(WALLET_KEY);
-      } catch {}
+      logout().catch(() => {});
     },
     loading,
     error,
@@ -303,10 +305,5 @@ function ChainStore({ children }: { children: React.ReactNode }) {
     buyName: (label) => after(chain.buyName(need(), idOf(label))),
   };
 
-  return (
-    <Ctx.Provider value={value}>
-      {children}
-      <WalletModal open={picker} onClose={closePicker} onPick={pick} />
-    </Ctx.Provider>
-  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
