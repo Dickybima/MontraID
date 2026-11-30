@@ -55,7 +55,7 @@ const SPOTS = [
   { x: 14, y: 84, s: 1.1, r: -1 },
   { x: 62, y: 88, s: 0.85, r: 1 },
 ];
-const FALLBACK = ["gm", "based", "anon", "wagmi", "budi", "hype", "pixel", "agent", "satoshi", "elysium"];
+const FALLBACK = ["gm", "legend", "anon", "wagmi", "nova", "hype", "pixel", "agent", "satoshi", "elysium"];
 
 function Tag({ label, color, className = "" }: { label: string; color: Color; className?: string }) {
   return (
@@ -66,7 +66,7 @@ function Tag({ label, color, className = "" }: { label: string; color: Color; cl
   );
 }
 
-const LINES = ["Sell it on the market", `Get paid to budi.${S}`, "Make it your primary name", `Owned as an NFT on ${config.chain.name}`];
+const LINES = ["Sell it on the market", `Get paid to nova.${S}`, "Make it your primary name", `Owned as an NFT on ${config.chain.name}`];
 
 /** Types out a rotating line, character by character. */
 function useTypewriter(lines: string[]) {
@@ -165,7 +165,7 @@ const PANELS: { color: Color; title: string; body: React.ReactNode; visual: Reac
     title: "Get paid by name.",
     body: (
       <>
-        Your name points to your wallet, so friends send to <b>budi.{S}</b> instead of 42 characters of hex.
+        Your name points to your wallet, so friends send to <b>nova.{S}</b> instead of 42 characters of hex.
       </>
     ),
     visual: (
@@ -176,7 +176,7 @@ const PANELS: { color: Color; title: string; body: React.ReactNode; visual: Reac
         </p>
         <p className="w-fit max-w-[85%] rounded-2xl rounded-bl-sm bg-card px-4 py-2.5 shadow-[var(--shadow-sm)]">…come again? 😵‍💫</p>
         <p className="ml-auto w-fit rounded-2xl rounded-br-sm px-4 py-2.5 font-semibold text-white" style={{ background: "#1f6797" }}>
-          budi.{S} 😌
+          nova.{S} 😌
         </p>
       </div>
     ),
@@ -188,16 +188,16 @@ const PANELS: { color: Color; title: string; body: React.ReactNode; visual: Reac
     visual: (
       <div className="w-full max-w-xs rounded-2xl border border-line bg-card p-4 text-ink shadow-[var(--shadow)]">
         <div className="flex items-center gap-3">
-          <Avatar label="budi" size={48} />
+          <Avatar label="nova" size={48} />
           <div>
-            <Tag label="budi" color="pink" />
+            <Tag label="nova" color="pink" />
             <p className="mt-1 text-xs text-ink-3">primary name</p>
           </div>
         </div>
-        <p className="mt-4 text-sm text-ink-2">Halo dari Jakarta. Building on Elysium.</p>
+        <p className="mt-4 text-sm text-ink-2">Builder by day, collector by night. Living on Elysium.</p>
         <div className="mt-3 flex gap-2 text-xs">
-          <span className="rounded-full border border-line px-2.5 py-1">@budi</span>
-          <span className="rounded-full border border-line px-2.5 py-1">budi.xyz</span>
+          <span className="rounded-full border border-line px-2.5 py-1">@nova</span>
+          <span className="rounded-full border border-line px-2.5 py-1">nova.xyz</span>
         </div>
       </div>
     ),

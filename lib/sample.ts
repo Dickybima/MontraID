@@ -80,9 +80,9 @@ export const SAMPLE_NAMES: NameRecord[] = [
     listing: { price: 3, seller: B },
   },
   {
-    label: "budi", owner: C, registeredAt: "2026-11-28", expiresAt: "2027-11-28",
-    bio: "Halo dari Jakarta.",
-    links: [{ kind: "x", value: "budi_montra" }],
+    label: "nova", owner: C, registeredAt: "2026-11-28", expiresAt: "2027-11-28",
+    bio: "Builder by day, collector by night.",
+    links: [{ kind: "x", value: "nova_montra" }],
   },
 ];
 
