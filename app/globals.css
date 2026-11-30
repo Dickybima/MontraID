@@ -187,7 +187,7 @@ kbd.key {
 .fade-up { animation: fadeUp .6s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
 
-.float { animation: float 7s ease-in-out infinite; }
+.float { animation: float 7s ease-in-out infinite; will-change: transform; backface-visibility: hidden; }
 @keyframes float { 0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)) } 50% { transform: translateY(-8px) rotate(var(--r, 0deg)) } }
 
 .caret::after { content: ""; display: inline-block; width: 1px; height: 1em; margin-left: 2px; vertical-align: -2px; background: currentColor; animation: blink 1s steps(1) infinite; }

@@ -102,6 +102,17 @@ function useTypewriter(lines: string[]) {
   return text;
 }
 
+/** Isolated so its 55 ms updates repaint only this line, never the hero around it. Fixed height and
+ *  width so a changing line can never push the layout. */
+function Typewriter() {
+  const typed = useTypewriter(LINES);
+  return (
+    <span className="relative hidden h-5 min-w-0 flex-1 overflow-hidden text-right sm:block" style={{ contain: "strict" }}>
+      <span className="caret absolute right-0 top-0 whitespace-nowrap font-mono text-xs leading-5 text-ink-2">{typed}</span>
+    </span>
+  );
+}
+
 /** Counts up to `to` once the element scrolls into view. */
 function CountUp({ to }: { to: number }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -276,7 +287,6 @@ function Features() {
 
 export default function Home() {
   const { names } = useStore();
-  const typed = useTypewriter(LINES);
   const labels = [...names.map((n) => n.label), ...FALLBACK].filter((l, i, a) => a.indexOf(l) === i).slice(0, SPOTS.length);
   const forSale = names.filter((n) => n.listing).length;
   const owners = new Set(names.map((n) => n.owner.toLowerCase())).size;
@@ -317,10 +327,10 @@ export default function Home() {
 
           <div className="fade-up mx-auto mt-10 max-w-xl text-left">
             <div className="mb-3 flex items-center justify-between gap-3 px-1 text-sm">
-              <span className="flex items-center gap-2 font-medium">
+              <span className="flex shrink-0 items-center gap-2 font-medium">
                 <span className="h-2 w-2 rounded-full bg-brand" /> MontraID names
               </span>
-              <span className="caret hidden truncate font-mono text-xs text-ink-2 sm:inline">{typed}</span>
+              <Typewriter />
             </div>
             <NameSearch large />
             <p className="mt-3 px-1 text-sm text-ink-3">Start typing to check if a name is free. Paste an address to see its names.</p>
