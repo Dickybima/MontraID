@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import { fullName, shortAddr } from "@/lib/names";
+import { config } from "@/lib/config";
 import { Logo } from "./Logo";
 import { Avatar } from "./Avatar";
 import { NameSearch } from "./NameSearch";
@@ -89,6 +90,15 @@ export function Header() {
                 </Link>
               ))}
             </nav>
+            <a
+              href={config.x.url}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="MontraID on X"
+              className="hidden rounded-lg p-2 text-ink-2 hover:bg-bg-sunk hover:text-ink sm:block"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.4 22H3.3l7.3-8.3L1 2h6.3l4.4 5.8L18.9 2Zm-1.1 18h1.7L6.3 3.9H4.5L17.8 20Z"/></svg>
+            </a>
             <ThemeToggle />
             <button onClick={() => setPalette(true)} aria-label="Search" className="rounded-lg p-2 text-ink-2 md:hidden">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>

@@ -25,6 +25,10 @@ export function Footer() {
           <p className="font-mono text-[11px] uppercase tracking-wider text-ink-3">Account</p>
           <Link className="block text-ink-2 hover:text-ink" href="/dashboard">My names</Link>
           <Link className="block text-ink-2 hover:text-ink" href="/#faq">FAQ</Link>
+          <a className="flex items-center gap-2 text-ink-2 hover:text-ink" href={config.x.url} target="_blank" rel="noreferrer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.4 22H3.3l7.3-8.3L1 2h6.3l4.4 5.8L18.9 2Zm-1.1 18h1.7L6.3 3.9H4.5L17.8 20Z"/></svg>
+            @{config.x.handle}
+          </a>
         </nav>
       </div>
     </footer>

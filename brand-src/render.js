@@ -20,6 +20,16 @@ const path = require("path");
     await p.screenshot({ path: path.join(dir, "..", "public", "brand", `montraid-x-header${suffix}.png`) });
     await p.close();
   }
+  // Link preview card (Open Graph / X card), 1200x630.
+  const og = fs.readFileSync(path.join(dir, "og.html"), "utf8").replace("<!--MARK-->", mark);
+  const ogTmp = path.join(dir, ".og.render.html");
+  fs.writeFileSync(ogTmp, og);
+  const p = await b.newPage({ viewport: { width: 1200, height: 630 } });
+  await p.goto("file://" + ogTmp);
+  await p.evaluate(() => document.fonts.ready);
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: path.join(dir, "..", "public", "brand", "montraid-og.png") });
+  fs.unlinkSync(ogTmp);
   await b.close();
   fs.unlinkSync(tmp);
   console.log("done");

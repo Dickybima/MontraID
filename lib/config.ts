@@ -29,6 +29,8 @@ const fromEnv = process.env.NEXT_PUBLIC_MONTRAID_CONTRACTS
 
 export const config = {
   appName: "MontraID",
+  siteUrl: "https://montraid.com",
+  x: { handle: "MontraID_", url: "https://x.com/MontraID_" },
   suffix: "montra",
   // Token bought back and burned with half of every name fee. Placeholder ticker until it launches.
   burnToken: "MID",

@@ -9,10 +9,29 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { config, isPreview } from "@/lib/config";
 
+const description = `Claim a .${config.suffix} name on ${config.chain.name}, own it as an NFT, and buy or sell names on the market.`;
+
 export const metadata: Metadata = {
+  metadataBase: new URL(config.siteUrl),
   title: `MontraID · .${config.suffix} names on ${config.chain.name}`,
-  description: `Claim a .${config.suffix} name on ${config.chain.name}, own it as an NFT, and buy or sell names on the market.`,
-  icons: { icon: "/icon.svg" },
+  description,
+  icons: { icon: "/icon.svg", apple: "/brand/montraid-avatar-x.png" },
+  openGraph: {
+    type: "website",
+    url: config.siteUrl,
+    siteName: "MontraID",
+    title: "MontraID · Your name on Elysium",
+    description,
+    images: [{ url: "/brand/montraid-og.png", width: 1200, height: 630, alt: "MontraID" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    site: `@${config.x.handle}`,
+    creator: `@${config.x.handle}`,
+    title: "MontraID · Your name on Elysium",
+    description,
+    images: ["/brand/montraid-og.png"],
+  },
 };
 
 export const viewport: Viewport = {
