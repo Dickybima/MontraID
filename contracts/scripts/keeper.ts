@@ -21,7 +21,12 @@ async function hypeMid(): Promise<bigint> {
 }
 
 async function main() {
-  const d = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "deployments", `${network.name}.json`), "utf8"));
+  const file = path.join(__dirname, "..", "deployments", `${network.name}.json`);
+  if (!fs.existsSync(file)) {
+    console.log("no deployment yet:", file);
+    return;
+  }
+  const d = JSON.parse(fs.readFileSync(file, "utf8"));
   const price = await ethers.getContractAt("ManualPriceSource", d.priceSource);
   const burner = await ethers.getContractAt("BuybackBurner", d.burner);
 

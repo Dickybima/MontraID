@@ -47,7 +47,7 @@ function Eyebrow({ n, children }: { n: string; children: React.ReactNode }) {
 }
 
 export default function Home() {
-  const { names, stats } = useStore();
+  const { names } = useStore();
   const withToken = names.filter((n) => n.token);
   const chips = names.slice(0, 12);
 
@@ -152,7 +152,7 @@ export default function Home() {
               Name fees are split by contract: 50% buys ${T} on the open market and sends it to the burn address, 50% funds the team.
               The split is fixed onchain and anyone can check it.
             </p>
-            <Link href="/burn" className="btn btn-ghost mt-6">See the burn →</Link>
+            <span className="mt-6 inline-block rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-ink">Burn dashboard coming soon</span>
           </div>
         </div>
       </section>
@@ -229,9 +229,9 @@ export default function Home() {
       <section className="mx-auto max-w-6xl px-5">
         <div className="card dots flex flex-col items-center gap-6 p-10 text-center">
           <p className="max-w-2xl text-2xl font-semibold tracking-tight sm:text-3xl">
-            The naming layer for {config.launchpad.name} tokens: <span className="text-brand">{names.length} names</span>,{" "}
-            <span className="text-brand">{withToken.length} tokens launched</span> and{" "}
-            <span className="text-brand">{Math.round(stats?.burned ?? 0).toLocaleString("en-US")} ${T}</span> burned.
+            The naming layer for {config.launchpad.name} tokens:{" "}
+            <span className="text-brand">{names.length === 1 ? "1 name" : `${names.length} names`}</span> and{" "}
+            <span className="text-brand">{withToken.length} tokens launched</span> so far.
           </p>
           <button className="btn btn-brand" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
             Find yours

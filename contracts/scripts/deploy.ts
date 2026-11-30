@@ -3,8 +3,9 @@
 //   DEPLOYER_KEY=0x...            private key paying for deployment (keep it out of git)
 //   TEAM=0x...                    receives the team half of name fees (use a multisig)
 //   OWNER=0x...                   admin of every contract (defaults to the deployer; a multisig is better)
-//   HYPE_USD=36.4                 starting HYPE/USD price for the price source
+//   HYPE_USD=36.4                 optional: starting HYPE/USD price (default: live price from Hyperliquid)
 //   KEEPER=0x...                  optional: address allowed to post prices and run buybacks
+//   MAX_PRICE_AGE=21600           optional: seconds a posted price stays valid (default 6 hours)
 //
 //   npm run deploy
 import { ethers, network } from "hardhat";
@@ -15,6 +16,17 @@ const MONTRA_LAUNCHER = "0x38d3ef3a06d18fa3286fb5deafe611be725fcd15";
 const MONTRA_HOOK = "0x6b1216a40b65c83e9c9e18a562c446697b8cf8ec";
 const POOL_MANAGER = "0xe2e105d3f7209a9da11f83ccf3e7398a753823f1";
 
+async function hypeFromHyperliquid(): Promise<bigint> {
+  const r = await fetch("https://api.hyperliquid.xyz/info", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ type: "allMids" }),
+  });
+  const mids = (await r.json()) as Record<string, string>;
+  if (!mids.HYPE) throw new Error("could not fetch the HYPE price; set HYPE_USD");
+  return ethers.parseEther(Number(mids.HYPE).toFixed(6));
+}
+
 async function main() {
   const [deployer] = await ethers.getSigners();
   const chainId = (await ethers.provider.getNetwork()).chainId;
@@ -23,8 +35,9 @@ async function main() {
   const team = process.env.TEAM;
   if (!team || !ethers.isAddress(team)) throw new Error("set TEAM to the address that receives the team share");
   const owner = process.env.OWNER && ethers.isAddress(process.env.OWNER) ? process.env.OWNER : deployer.address;
-  const hypeUsd = ethers.parseEther(process.env.HYPE_USD ?? "");
+  const hypeUsd = process.env.HYPE_USD ? ethers.parseEther(process.env.HYPE_USD) : await hypeFromHyperliquid();
   if (hypeUsd === 0n) throw new Error("set HYPE_USD, e.g. HYPE_USD=36.4");
+  console.log(`starting HYPE price $${ethers.formatEther(hypeUsd)}`);
 
   console.log(`network ${network.name} (${chainId}), deployer ${deployer.address}, owner ${owner}, team ${team}`);
   console.log(`deployer balance ${ethers.formatEther(await ethers.provider.getBalance(deployer.address))} HYPE`);
@@ -39,8 +52,9 @@ async function main() {
   await resolver.waitForDeployment();
   console.log("resolver", await resolver.getAddress());
 
-  // Price may be at most 1 hour old; a keeper may move it at most 20% per update.
-  const price = await (await ethers.getContractFactory("ManualPriceSource")).deploy(deployer.address, hypeUsd, 3600, 2000);
+  // A posted price stays valid for MAX_PRICE_AGE; a keeper may move it at most 20% per update.
+  const maxAge = Number(process.env.MAX_PRICE_AGE || 6 * 3600);
+  const price = await (await ethers.getContractFactory("ManualPriceSource")).deploy(deployer.address, hypeUsd, maxAge, 2000);
   await price.waitForDeployment();
   console.log("priceSource", await price.getAddress());
 
@@ -91,7 +105,13 @@ async function main() {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${network.name}.json`);
   fs.writeFileSync(file, JSON.stringify(out, null, 2) + "\n");
-  console.log("\nwrote", file, "\nCopy these addresses into lib/config.ts (contracts) in the web app.");
+  console.log("\nwrote", file);
+  if (network.name === "elysium") {
+    // The web app reads this file: once committed, the site switches from preview to on-chain.
+    const web = path.join(__dirname, "..", "..", "lib", "deployment.json");
+    fs.writeFileSync(web, JSON.stringify(out, null, 2) + "\n");
+    console.log("wrote", web);
+  }
 }
 
 main().catch((e) => {

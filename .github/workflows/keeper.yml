@@ -1,0 +1,43 @@
+# Keeps the HYPE/USD price fresh on-chain (name prices are in USD, paid in HYPE) and, once the
+# $MID pool is set, runs buybacks. Does nothing until the contracts are deployed.
+#
+# Uses the repository secret KEEPER_KEY, or DEPLOYER_KEY if that is not set. The wallet needs a
+# little HYPE on Elysium for gas and must be the contracts' owner or a registered keeper.
+name: Keeper
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency: keeper
+
+jobs:
+  keeper:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip until deployed
+        id: check
+        run: |
+          if [ -f deployments/elysium.json ]; then echo "deployed=1" >> "$GITHUB_OUTPUT"; else echo "Not deployed yet."; fi
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.deployed == '1'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: contracts/package-lock.json
+
+      - if: steps.check.outputs.deployed == '1'
+        run: npm ci
+
+      - name: Update price / buyback
+        if: steps.check.outputs.deployed == '1'
+        env:
+          DEPLOYER_KEY: ${{ secrets.KEEPER_KEY || secrets.DEPLOYER_KEY }}
+        run: npx hardhat run scripts/keeper.ts --network elysium

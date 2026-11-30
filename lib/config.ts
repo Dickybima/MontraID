@@ -16,8 +16,10 @@ export type Contracts = {
   deployBlock: number;
 };
 
-// Paste contracts/deployments/elysium.json here after deploying (or use the env variable).
-const deployed: Contracts | null = null;
+// Written by the deploy script (contracts/scripts/deploy.ts) and the "Deploy contracts" GitHub
+// workflow. `null` until the contracts are on Elysium.
+import deployment from "./deployment.json";
+const deployed = deployment as Contracts | null;
 
 const fromEnv = process.env.NEXT_PUBLIC_MONTRAID_CONTRACTS
   ? (JSON.parse(process.env.NEXT_PUBLIC_MONTRAID_CONTRACTS) as Contracts)
