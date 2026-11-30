@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "deploy-page": "cd contracts && npx hardhat compile && node scripts/export-artifacts.js && cd .. && esbuild deploy/src/main.ts --bundle --minify --format=iife --target=es2020 --outfile=deploy/app.js"
   },
   "dependencies": {
     "next": "^16.4.6",
@@ -19,6 +20,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
   }

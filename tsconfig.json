@@ -36,7 +36,8 @@
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules",
-    "contracts"
+    "contracts",
+    "deploy",
+    "node_modules"
   ]
 }

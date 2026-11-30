@@ -1,0 +1,307 @@
+// Browser deploy page for MontraID: deploys every contract from the connected wallet.
+// Bundled into deploy/app.js with `npm run deploy-page` (esbuild).
+
+import {
+  createPublicClient,
+  createWalletClient,
+  custom,
+  defineChain,
+  formatEther,
+  getAddress,
+  isAddress,
+  parseEther,
+  type Abi,
+  type Address,
+  type EIP1193Provider,
+  type Hex,
+} from "viem";
+
+declare global {
+  interface Window {
+    ethereum?: EIP1193Provider;
+  }
+}
+
+type Artifact = { abi: Abi; bytecode: Hex };
+type Artifacts = Record<string, Artifact>;
+
+const CHAIN_ID = 99901;
+const RPC = "https://rpc.elysium.kinetiq.xyz";
+const EXPLORER = "https://elysium.kinetiq.xyz/explorer";
+const MONTRA_LAUNCHER = "0x38d3ef3a06d18fa3286fb5deafe611be725fcd15" as Address;
+const MONTRA_HOOK = "0x6b1216a40b65c83e9c9e18a562c446697b8cf8ec" as Address;
+const POOL_MANAGER = "0xe2e105d3f7209a9da11f83ccf3e7398a753823f1" as Address;
+const PRICE_MAX_AGE = 30n * 24n * 3600n; // a posted price stays valid 30 days
+const PRICE_MAX_MOVE_BPS = 2000n; // keepers may move it 20% per update (the owner may override)
+
+const elysium = defineChain({
+  id: CHAIN_ID,
+  name: "Elysium",
+  nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 },
+  rpcUrls: { default: { http: [RPC] } },
+  blockExplorers: { default: { name: "Elysium Explorer", url: EXPLORER } },
+});
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const show = (id: string, on = true) => $(id).classList.toggle("hidden", !on);
+
+let account: Address | null = null;
+let artifacts: Artifacts;
+
+function provider() {
+  if (!window.ethereum) throw new Error("Wallet tidak ditemukan. Buka halaman ini di browser yang ada MetaMask/Rabby, atau di browser bawaan aplikasi MetaMask.");
+  return window.ethereum;
+}
+const pub = () => createPublicClient({ chain: elysium, transport: custom(provider()), pollingInterval: 1000 });
+const wal = () => createWalletClient({ account: account!, chain: elysium, transport: custom(provider()) });
+
+function setError(msg: string | null) {
+  $("error").textContent = msg ?? "";
+  show("error", !!msg);
+}
+function errText(e: unknown) {
+  const x = e as { shortMessage?: string; message?: string };
+  return (x?.shortMessage ?? x?.message ?? String(e)).split("\n")[0];
+}
+
+// ---------------------------------------------------------------- wallet
+
+async function ensureChain() {
+  const eth = provider();
+  const hex = `0x${CHAIN_ID.toString(16)}`;
+  if ((await eth.request({ method: "eth_chainId" })) === hex) return;
+  try {
+    await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] });
+  } catch {
+    await eth.request({
+      method: "wallet_addEthereumChain",
+      params: [{ chainId: hex, chainName: "Elysium", nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 }, rpcUrls: [RPC], blockExplorerUrls: [EXPLORER] }],
+    });
+  }
+}
+
+async function connect() {
+  setError(null);
+  try {
+    const [a] = (await provider().request({ method: "eth_requestAccounts" })) as Address[];
+    account = getAddress(a);
+    await ensureChain();
+    const bal = await pub().getBalance({ address: account });
+    $("account").textContent = account;
+    $("balance").textContent = `${Number(formatEther(bal)).toFixed(4)} HYPE`;
+    show("low-balance", bal < parseEther("0.01"));
+    const team = $<HTMLInputElement>("team");
+    if (!team.value) team.value = account;
+    show("step-connect", false);
+    show("step-config");
+    renderProgress();
+    loadPrice();
+  } catch (e) {
+    setError(errText(e));
+  }
+}
+
+// ----------------------------------------------------------------- price
+
+async function loadPrice() {
+  const input = $<HTMLInputElement>("price");
+  try {
+    const r = await fetch("https://api.hyperliquid.xyz/info", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ type: "allMids" }),
+    });
+    const mids = (await r.json()) as Record<string, string>;
+    if (mids.HYPE) {
+      input.value = Number(mids.HYPE).toFixed(2);
+      $("price-note").textContent = "Harga live dari Hyperliquid.";
+      return;
+    }
+  } catch {}
+  $("price-note").textContent = "Tidak bisa mengambil harga otomatis. Isi harga HYPE saat ini dalam USD.";
+}
+
+// ---------------------------------------------------------------- deploy
+
+type Saved = Record<string, string>; // step -> address (or "done"), plus "deployBlock"
+const key = () => `montraid-deploy-${account}`;
+function saved(): Saved {
+  try {
+    return JSON.parse(localStorage.getItem(key()) || "{}");
+  } catch {
+    return {};
+  }
+}
+function save(s: Saved) {
+  try {
+    localStorage.setItem(key(), JSON.stringify(s));
+  } catch {}
+}
+
+const STEPS = [
+  ["registrar", "Registrar (NFT nama .montra)"],
+  ["resolver", "Resolver (alamat, bio, nama utama)"],
+  ["priceSource", "Sumber harga HYPE/USD"],
+  ["burner", "Buyback & burn"],
+  ["splitter", "Pembagi biaya 50/50"],
+  ["controller", "Controller (pendaftaran & harga)"],
+  ["launchpad", "Launchpad Montra"],
+  ["wire", "Izinkan controller mendaftarkan nama"],
+] as const;
+
+function renderProgress(active?: string) {
+  const s = account ? saved() : {};
+  $("progress").innerHTML = STEPS.map(([k, label], i) => {
+    const done = !!s[k];
+    const cls = done ? "done" : k === active ? "active" : "";
+    const mark = done ? "✓" : k === active ? "…" : String(i + 1);
+    return `<li class="${cls}"><span class="mark">${mark}</span><span>${label}</span></li>`;
+  }).join("");
+}
+
+async function deployOne(name: string, args: unknown[]) {
+  const a = artifacts[name];
+  const hash = await wal().deployContract({ abi: a.abi, bytecode: a.bytecode, args, account: account!, chain: elysium });
+  const r = await pub().waitForTransactionReceipt({ hash });
+  if (r.status !== "success" || !r.contractAddress) throw new Error(`Deploy ${name} gagal`);
+  return { address: r.contractAddress, block: r.blockNumber };
+}
+
+async function exists(addr?: string) {
+  if (!addr) return false;
+  const code = await pub().getCode({ address: addr as Address });
+  return !!code && code !== "0x";
+}
+
+async function deploy() {
+  setError(null);
+  const team = $<HTMLInputElement>("team").value.trim();
+  const priceUsd = Number($<HTMLInputElement>("price").value);
+  if (!isAddress(team)) return setError("Alamat tim tidak valid.");
+  if (!(priceUsd > 0)) return setError("Isi harga HYPE dalam USD, misalnya 36.40.");
+  const btn = $<HTMLButtonElement>("deploy");
+  btn.disabled = true;
+
+  try {
+    await ensureChain();
+    const s = saved();
+    const owner = account!;
+    const step = async (k: string, fn: () => Promise<{ address?: string; block?: bigint } | void>) => {
+      if (s[k] && (k === "wire" || (await exists(s[k])))) return;
+      renderProgress(k);
+      const r = await fn();
+      s[k] = r?.address ?? "done";
+      if (r?.block && !s.deployBlock) s.deployBlock = r.block.toString();
+      save(s);
+      renderProgress();
+    };
+
+    await step("registrar", () => deployOne("MontraRegistrar", [owner]));
+    await step("resolver", () => deployOne("MontraResolver", [s.registrar]));
+    await step("priceSource", () =>
+      deployOne("ManualPriceSource", [owner, parseEther(priceUsd.toFixed(6)), PRICE_MAX_AGE, PRICE_MAX_MOVE_BPS]),
+    );
+    await step("burner", () => deployOne("BuybackBurner", [owner, POOL_MANAGER]));
+    await step("splitter", () => deployOne("FeeSplitter", [s.burner, getAddress(team), 5000n]));
+    await step("controller", () => deployOne("MontraController", [owner, s.registrar, s.resolver, s.priceSource, s.splitter]));
+    await step("launchpad", () => deployOne("MontraLaunchpad", [owner, s.registrar, MONTRA_LAUNCHER, MONTRA_HOOK]));
+    await step("wire", async () => {
+      const hash = await wal().writeContract({
+        address: s.registrar as Address,
+        abi: artifacts.MontraRegistrar.abi,
+        functionName: "setController",
+        args: [s.controller, true],
+        account: account!,
+        chain: elysium,
+      });
+      const r = await pub().waitForTransactionReceipt({ hash });
+      if (r.status !== "success") throw new Error("setController gagal");
+    });
+    showResult();
+  } catch (e) {
+    setError(errText(e) + " — klik Deploy lagi untuk melanjutkan; kontrak yang sudah jadi tidak dibuat ulang.");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function result() {
+  const s = saved();
+  return {
+    chainId: CHAIN_ID,
+    deployBlock: Number(s.deployBlock),
+    deployedAt: new Date().toISOString(),
+    registrar: s.registrar,
+    resolver: s.resolver,
+    controller: s.controller,
+    priceSource: s.priceSource,
+    splitter: s.splitter,
+    burner: s.burner,
+    launchpad: s.launchpad,
+    montraLauncher: MONTRA_LAUNCHER,
+    montraHook: MONTRA_HOOK,
+    poolManager: POOL_MANAGER,
+  };
+}
+
+function showResult() {
+  show("step-config", false);
+  show("step-done");
+  const json = JSON.stringify(result(), null, 2);
+  $<HTMLTextAreaElement>("result").value = json;
+  $("registrar-link").setAttribute("href", `${EXPLORER}/address/${saved().registrar}`);
+}
+
+async function copyResult() {
+  const t = $<HTMLTextAreaElement>("result");
+  try {
+    await navigator.clipboard.writeText(t.value);
+  } catch {
+    t.select();
+    document.execCommand("copy");
+  }
+  $("copy").textContent = "Tersalin ✓";
+  setTimeout(() => ($("copy").textContent = "Salin"), 2000);
+}
+
+// ---------------------------------------------------------- price update
+
+async function updatePrice() {
+  setError(null);
+  const s = saved();
+  const priceUsd = Number($<HTMLInputElement>("price-update").value);
+  if (!s.priceSource) return setError("Belum ada deploy dari wallet ini.");
+  if (!(priceUsd > 0)) return setError("Isi harga HYPE dalam USD.");
+  try {
+    await ensureChain();
+    const hash = await wal().writeContract({
+      address: s.priceSource as Address,
+      abi: artifacts.ManualPriceSource.abi,
+      functionName: "update",
+      args: [parseEther(priceUsd.toFixed(6))],
+      account: account!,
+      chain: elysium,
+    });
+    await pub().waitForTransactionReceipt({ hash });
+    $("price-update-note").textContent = `Harga diperbarui ke $${priceUsd}.`;
+  } catch (e) {
+    setError(errText(e));
+  }
+}
+
+// ------------------------------------------------------------------ boot
+
+async function boot() {
+  artifacts = await (await fetch("artifacts.json")).json();
+  $("connect").addEventListener("click", connect);
+  $("deploy").addEventListener("click", deploy);
+  $("copy").addEventListener("click", copyResult);
+  $("price-update-btn").addEventListener("click", updatePrice);
+  $("show-done").addEventListener("click", (e) => {
+    e.preventDefault();
+    if (account && saved().wire) showResult();
+  });
+  $("connect").removeAttribute("disabled");
+}
+
+boot().catch((e) => setError(errText(e)));
