@@ -5,9 +5,11 @@ import { Avatar } from "@/components/Avatar";
 import { config } from "@/lib/config";
 import { useStore } from "@/lib/store";
 import { fullName, tickerOf } from "@/lib/names";
+import { useAction } from "@/components/useAction";
 
 export default function Launch() {
-  const { wallet, connect, mine, launch, names } = useStore();
+  const { run, pending, error } = useAction();
+  const { wallet, connect, mine, names } = useStore();
   const recent = names.filter((n) => n.token).sort((a, b) => b.token!.launchedAt.localeCompare(a.token!.launchedAt)).slice(0, 6);
 
   return (
@@ -23,7 +25,8 @@ export default function Launch() {
         <p className="font-semibold">Your names</p>
         {!wallet ? (
           <div className="mt-4">
-            <button className="btn btn-brand" onClick={connect}>Connect wallet</button>
+            <button className="btn btn-brand" disabled={pending !== null} onClick={() => run("connect", connect)}>Connect wallet</button>
+            {error && <p className="mt-3 text-sm text-bad">{error}</p>}
           </div>
         ) : mine.length === 0 ? (
           <p className="mt-3 text-sm text-ink-2">
@@ -38,7 +41,7 @@ export default function Launch() {
                 {n.token ? (
                   <span className="rounded-md bg-brand-soft px-2 py-1 font-mono text-sm font-semibold text-brand-ink">${n.token.ticker} live</span>
                 ) : (
-                  <button className="btn btn-brand !py-1.5" onClick={() => launch(n.label)}>Launch ${tickerOf(n.label)}</button>
+                  <Link className="btn btn-brand !py-1.5" href={`/${fullName(n.label)}`}>Launch ${tickerOf(n.label)}</Link>
                 )}
               </li>
             ))}

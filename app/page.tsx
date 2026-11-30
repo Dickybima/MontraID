@@ -5,7 +5,6 @@ import { NameSearch } from "@/components/NameSearch";
 import { Avatar } from "@/components/Avatar";
 import { useStore } from "@/lib/store";
 import { config } from "@/lib/config";
-import { SAMPLE_STATS } from "@/lib/sample";
 import { formatNative, formatUsd, fullName, usdToNative, yearlyUsd } from "@/lib/names";
 
 const S = config.suffix;
@@ -48,7 +47,7 @@ function Eyebrow({ n, children }: { n: string; children: React.ReactNode }) {
 }
 
 export default function Home() {
-  const { names } = useStore();
+  const { names, stats } = useStore();
   const withToken = names.filter((n) => n.token);
   const chips = names.slice(0, 12);
 
@@ -232,7 +231,7 @@ export default function Home() {
           <p className="max-w-2xl text-2xl font-semibold tracking-tight sm:text-3xl">
             The naming layer for {config.launchpad.name} tokens: <span className="text-brand">{names.length} names</span>,{" "}
             <span className="text-brand">{withToken.length} tokens launched</span> and{" "}
-            <span className="text-brand">{SAMPLE_STATS.burned.toLocaleString("en-US")} ${T}</span> burned.
+            <span className="text-brand">{Math.round(stats?.burned ?? 0).toLocaleString("en-US")} ${T}</span> burned.
           </p>
           <button className="btn btn-brand" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
             Find yours

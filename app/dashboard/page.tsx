@@ -5,16 +5,19 @@ import { Avatar } from "@/components/Avatar";
 import { config } from "@/lib/config";
 import { useStore } from "@/lib/store";
 import { fullName, shortAddr } from "@/lib/names";
+import { useAction } from "@/components/useAction";
 
 export default function Dashboard() {
-  const { wallet, connect, mine, primary, setPrimary, extend } = useStore();
+  const { wallet, connect, mine, primary, setPrimary, extend, loading } = useStore();
+  const { run, pending, error } = useAction();
 
   if (!wallet) {
     return (
       <div className="mx-auto max-w-xl px-5 py-24 text-center">
         <h1 className="text-2xl font-bold">My names</h1>
         <p className="mt-2 text-ink-2">Connect a wallet to see and manage your .{config.suffix} names.</p>
-        <button className="btn btn-brand mt-6" onClick={connect}>Connect wallet</button>
+        <button className="btn btn-brand mt-6" disabled={pending !== null} onClick={() => run("connect", connect)}>Connect wallet</button>
+        {error && <p className="mt-3 text-sm text-bad">{error}</p>}
       </div>
     );
   }
@@ -31,7 +34,10 @@ export default function Dashboard() {
         </p>
       </div>
 
-      {mine.length === 0 ? (
+      {error && <p className="mt-6 rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">{error}</p>}
+      {loading ? (
+        <p className="mt-8 text-ink-3">Loading…</p>
+      ) : mine.length === 0 ? (
         <div className="card mt-8 p-8 text-center">
           <p className="text-ink-2">No names yet.</p>
           <Link href="/" className="btn btn-brand mt-4">Find a name</Link>
@@ -49,8 +55,10 @@ export default function Dashboard() {
                 </p>
               </div>
               <div className="flex gap-2">
-                <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => extend(n.label, 1)}>Extend</button>
-                <button className="btn btn-ghost !py-1.5 text-sm" disabled={primary === n.label} onClick={() => setPrimary(n.label)}>
+                <button className="btn btn-ghost !py-1.5 text-sm" disabled={pending !== null} onClick={() => run("extend" + n.label, () => extend(n.label, 1))}>
+                  {pending === "extend" + n.label ? "…" : "Extend"}
+                </button>
+                <button className="btn btn-ghost !py-1.5 text-sm" disabled={primary === n.label || pending !== null} onClick={() => run("primary" + n.label, () => setPrimary(n.label))}>
                   {primary === n.label ? "Primary" : "Make primary"}
                 </button>
               </div>

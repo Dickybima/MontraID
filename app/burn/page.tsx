@@ -1,16 +1,15 @@
 "use client";
 
-import { config } from "@/lib/config";
-import { SAMPLE_STATS } from "@/lib/sample";
+import { config, isPreview } from "@/lib/config";
 import { useStore } from "@/lib/store";
 import { formatNative } from "@/lib/names";
 
-// Sample cumulative burn per day, for the preview chart.
+// Sample cumulative burn per day, shown in preview mode only.
 const DAYS = ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29"];
-const CUM = [180_000, 610_000, 980_000, 1_420_000, 1_700_000, 2_050_000, 2_480_000, 2_910_000, 3_260_000, 3_640_000, 3_990_000, SAMPLE_STATS.burned];
+const CUM = [180_000, 610_000, 980_000, 1_420_000, 1_700_000, 2_050_000, 2_480_000, 2_910_000, 3_260_000, 3_640_000, 3_990_000, 4_281_930];
 
 export default function Burn() {
-  const { names } = useStore();
+  const { names, stats } = useStore();
   const max = CUM[CUM.length - 1];
 
   return (
@@ -19,15 +18,15 @@ export default function Burn() {
       <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">${config.burnToken} buyback & burn</h1>
       <p className="mt-3 max-w-2xl text-ink-2">
         {config.burnShare * 100}% of every name fee is swapped from {config.chain.nativeSymbol} into ${config.burnToken} and sent to{" "}
-        <span className="break-all font-mono text-sm">{config.burnAddress}</span>. Figures below are sample data until the contracts are live.
+        <span className="break-all font-mono text-sm">{config.burnAddress}</span>.{isPreview ? " Figures below are sample data until the contracts are live." : ""}
       </p>
 
       <div className="mt-8 grid gap-3 sm:grid-cols-4">
         {[
-          [`$${config.burnToken} burned`, SAMPLE_STATS.burned.toLocaleString("en-US")],
-          [`${config.chain.nativeSymbol} spent on buybacks`, formatNative(SAMPLE_STATS.burnedNative)],
-          ["Total name fees", formatNative(SAMPLE_STATS.feesNative)],
+          [`$${config.burnToken} burned`, stats ? Math.round(stats.burned).toLocaleString("en-US") : "…"],
+          [`${config.chain.nativeSymbol} spent on buybacks`, stats ? formatNative(stats.spent) : "…"],
           ["Names registered", names.length.toString()],
+          ["Tokens launched", names.filter((n) => n.token).length.toString()],
         ].map(([k, v]) => (
           <div key={k} className="card p-4">
             <p className="text-xs text-ink-3">{k}</p>
@@ -36,7 +35,7 @@ export default function Burn() {
         ))}
       </div>
 
-      <div className="card mt-6 p-6">
+      {isPreview && <div className="card mt-6 p-6">
         <p className="font-semibold">Cumulative ${config.burnToken} burned</p>
         <div className="mt-6 flex h-56 items-end gap-1.5 sm:gap-3" role="img" aria-label="Bar chart of cumulative burn per day">
           {CUM.map((v, i) => (
@@ -47,7 +46,7 @@ export default function Burn() {
             </div>
           ))}
         </div>
-      </div>
+      </div>}
 
       <div className="card mt-6 p-6 text-sm">
         <p className="font-semibold">How the split works</p>

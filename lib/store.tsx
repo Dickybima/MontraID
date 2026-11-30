@@ -1,38 +1,50 @@
 "use client";
 
-// Preview-mode state: a pretend wallet plus names registered in this browser.
-// When contracts are configured, swap this for wagmi/viem reads and writes.
+// App state behind one interface with two backends:
+//  - preview (config.contracts === null): sample names, a pretend wallet, changes kept in this browser
+//  - on-chain: names read from the MontraID contracts on Elysium, actions sent from the user's wallet
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { SAMPLE_NAMES, PREVIEW_WALLET, type NameRecord } from "./sample";
-import { tickerOf } from "./names";
+import type { Address } from "viem";
+import { SAMPLE_NAMES, SAMPLE_STATS, PREVIEW_WALLET, type NameRecord } from "./sample";
+import { priceUsd, tickerOf, usdToNative } from "./names";
+import { isPreview } from "./config";
+import * as chain from "./chain";
+
+export type Quote = { usd: number; hype: number };
+export type LaunchOptions = { image: string; description: string; x: string; website: string; firstBuyHype: number };
 
 type Store = {
   wallet: string | null;
-  connect: () => void;
+  connect: () => Promise<void>;
   disconnect: () => void;
+  loading: boolean;
+  error: string | null;
   names: NameRecord[];
   find: (label: string) => NameRecord | undefined;
   mine: NameRecord[];
   primary: string | null;
-  setPrimary: (label: string) => void;
-  register: (label: string, years: number) => void;
-  extend: (label: string, years: number) => void;
-  launch: (label: string) => void;
-  updateProfile: (label: string, bio: string) => void;
+  stats: { burned: number; spent: number } | null;
+  quote: (label: string, years: number) => Promise<Quote>;
+  register: (label: string, years: number, makePrimary: boolean) => Promise<void>;
+  extend: (label: string, years: number) => Promise<void>;
+  setPrimary: (label: string) => Promise<void>;
+  updateProfile: (label: string, bio: string) => Promise<void>;
+  launch: (label: string, o: LaunchOptions) => Promise<void>;
+  claimFees: (label: string) => Promise<void>;
+  withdrawFees: (label: string) => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
-const KEY = "montraid-preview";
 
-type Saved = { wallet: string | null; added: NameRecord[]; overrides: Record<string, Partial<NameRecord>>; primary: string | null };
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+  return isPreview ? <PreviewStore>{children}</PreviewStore> : <ChainStore>{children}</ChainStore>;
+}
 
-function load(): Saved {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return { wallet: null, added: [], overrides: {}, primary: null };
+export function useStore() {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useStore outside StoreProvider");
+  return v;
 }
 
 function addYears(iso: string, years: number) {
@@ -41,12 +53,27 @@ function addYears(iso: string, years: number) {
   return d.toISOString().slice(0, 10);
 }
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [s, setS] = useState<Saved>({ wallet: null, added: [], overrides: {}, primary: null });
+/** Turns wallet/viem errors into one readable line. */
+export function errorText(e: unknown): string {
+  const any = e as { shortMessage?: string; message?: string };
+  return (any?.shortMessage ?? any?.message ?? String(e)).split("\n")[0];
+}
+
+// ------------------------------------------------------------------- preview
+
+const KEY = "montraid-preview";
+type Saved = { wallet: string | null; added: NameRecord[]; overrides: Record<string, Partial<NameRecord>>; primary: string | null };
+const EMPTY: Saved = { wallet: null, added: [], overrides: {}, primary: null };
+
+function PreviewStore({ children }: { children: React.ReactNode }) {
+  const [s, setS] = useState<Saved>(EMPTY);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setS(load());
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) setS({ ...EMPTY, ...JSON.parse(raw) });
+    } catch {}
     setReady(true);
   }, []);
 
@@ -57,56 +84,159 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, [s, ready]);
 
-  const names = useMemo(
-    () => [...SAMPLE_NAMES, ...s.added].map((n) => ({ ...n, ...s.overrides[n.label] })),
-    [s.added, s.overrides],
-  );
-
+  const names = useMemo(() => [...SAMPLE_NAMES, ...s.added].map((n) => ({ ...n, ...s.overrides[n.label] })), [s.added, s.overrides]);
   const find = useCallback((label: string) => names.find((n) => n.label === label), [names]);
-  const mine = useMemo(
-    () => (s.wallet ? names.filter((n) => n.owner.toLowerCase() === s.wallet!.toLowerCase()) : []),
-    [names, s.wallet],
-  );
-
+  const mine = useMemo(() => (s.wallet ? names.filter((n) => n.owner.toLowerCase() === s.wallet!.toLowerCase()) : []), [names, s.wallet]);
+  const owned = mine.length;
+  const quote = useCallback(async (label: string, years: number) => {
+    const usd = priceUsd(label, years, owned);
+    return { usd, hype: usdToNative(usd) };
+  }, [owned]);
   const patch = (label: string, p: Partial<NameRecord>) =>
     setS((x) => ({ ...x, overrides: { ...x.overrides, [label]: { ...x.overrides[label], ...p } } }));
 
   const value: Store = {
     wallet: s.wallet,
-    connect: () => setS((x) => ({ ...x, wallet: PREVIEW_WALLET })),
+    connect: async () => setS((x) => ({ ...x, wallet: PREVIEW_WALLET })),
     disconnect: () => setS((x) => ({ ...x, wallet: null })),
+    loading: !ready,
+    error: null,
     names,
     find,
     mine,
     primary: s.primary ?? mine[0]?.label ?? null,
-    setPrimary: (label) => setS((x) => ({ ...x, primary: label })),
-    register: (label, years) => {
-      if (!s.wallet || find(label)) return;
+    stats: { burned: SAMPLE_STATS.burned, spent: SAMPLE_STATS.burnedNative },
+    quote,
+    register: async (label, years, makePrimary) => {
+      if (!s.wallet || find(label)) throw new Error("Not available");
       const today = new Date().toISOString().slice(0, 10);
       setS((x) => ({
         ...x,
+        primary: makePrimary ? label : x.primary,
         added: [...x.added, { label, owner: x.wallet!, registeredAt: today, expiresAt: addYears(today, years), bio: "", links: [] }],
       }));
     },
-    extend: (label, years) => {
+    extend: async (label, years) => {
       const n = find(label);
       if (n) patch(label, { expiresAt: addYears(n.expiresAt, years) });
     },
-    launch: (label) => {
+    setPrimary: async (label) => setS((x) => ({ ...x, primary: label })),
+    updateProfile: async (label, bio) => patch(label, { bio }),
+    launch: async (label) => {
       const n = find(label);
       if (!n || n.token) return;
-      patch(label, {
-        token: { ticker: tickerOf(label), launchedAt: new Date().toISOString().slice(0, 10), marketCapUsd: 0, change24h: 0 },
-      });
+      patch(label, { token: { ticker: tickerOf(label), launchedAt: new Date().toISOString().slice(0, 10) } });
     },
-    updateProfile: (label, bio) => patch(label, { bio }),
+    claimFees: async () => {},
+    withdrawFees: async () => {},
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-export function useStore() {
-  const v = useContext(Ctx);
-  if (!v) throw new Error("useStore outside StoreProvider");
-  return v;
+// ------------------------------------------------------------------ on-chain
+
+const WALLET_KEY = "montraid-wallet";
+
+function ChainStore({ children }: { children: React.ReactNode }) {
+  const [wallet, setWallet] = useState<Address | null>(null);
+  const [names, setNames] = useState<NameRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [primary, setPrimaryState] = useState<string | null>(null);
+  const [stats, setStats] = useState<Store["stats"]>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [n, st] = await Promise.all([chain.loadNames(), chain.burnStats()]);
+      setNames(n);
+      setStats(st);
+      setError(null);
+      return n;
+    } catch (e) {
+      setError(errorText(e));
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    // Reconnect silently if the wallet already authorised this site.
+    try {
+      if (localStorage.getItem(WALLET_KEY) && window.ethereum) {
+        window.ethereum
+          .request({ method: "eth_accounts" })
+          .then((a) => (a as Address[])[0] && setWallet((a as Address[])[0]))
+          .catch(() => {});
+      }
+    } catch {}
+    const eth = window.ethereum;
+    const onAccounts = (a: unknown) => setWallet(((a as Address[])[0] as Address) ?? null);
+    eth?.on?.("accountsChanged", onAccounts);
+    return () => eth?.removeListener?.("accountsChanged", onAccounts);
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!wallet) return setPrimaryState(null);
+    chain.primaryLabel(wallet, names).then(setPrimaryState).catch(() => {});
+  }, [wallet, names]);
+
+  const find = useCallback((label: string) => names.find((n) => n.label === label), [names]);
+  const mine = useMemo(() => (wallet ? names.filter((n) => n.owner.toLowerCase() === wallet.toLowerCase()) : []), [names, wallet]);
+
+  const quote = useCallback(async (label: string, years: number) => {
+    const q = await chain.quote(label, years, wallet ?? undefined);
+    return { usd: q.usd, hype: Number(q.hype) / 1e18 };
+  }, [wallet]);
+
+  const need = () => {
+    if (!wallet) throw new Error("Connect a wallet first");
+    return wallet;
+  };
+  const idOf = (label: string) => {
+    const id = find(label)?.id;
+    if (!id) throw new Error("Unknown name");
+    return id;
+  };
+  const after = async (p: Promise<unknown>) => {
+    await p;
+    await refresh();
+  };
+
+  const value: Store = {
+    wallet,
+    connect: async () => {
+      const a = await chain.connectWallet();
+      setWallet(a);
+      try {
+        localStorage.setItem(WALLET_KEY, "1");
+      } catch {}
+    },
+    disconnect: () => {
+      setWallet(null);
+      try {
+        localStorage.removeItem(WALLET_KEY);
+      } catch {}
+    },
+    loading,
+    error,
+    names,
+    find,
+    mine,
+    primary,
+    stats,
+    quote,
+    register: (label, years, makePrimary) => after(chain.register(need(), label, years, makePrimary)),
+    extend: (label, years) => after(chain.renew(need(), label, years)),
+    setPrimary: (label) => after(chain.setPrimary(need(), idOf(label))),
+    updateProfile: (label, bio) => after(chain.setBio(need(), idOf(label), bio)),
+    launch: (label, o) =>
+      after(chain.launch(need(), label, { ...o, firstBuyHype: BigInt(Math.round(o.firstBuyHype * 1e6)) * 10n ** 12n })),
+    claimFees: (label) => after(chain.claimFees(need(), idOf(label))),
+    withdrawFees: (label) => after(chain.withdrawVaultHype(need(), idOf(label))),
+  };
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -112,7 +112,12 @@ export function Header() {
                 )}
               </div>
             ) : (
-              <button onClick={connect} className="btn btn-brand !py-1.5">Connect</button>
+              <button
+                onClick={() => connect().catch((e) => alert(e?.shortMessage ?? e?.message ?? String(e)))}
+                className="btn btn-brand !py-1.5"
+              >
+                Connect
+              </button>
             )}
           </div>
         </div>

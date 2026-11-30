@@ -1,13 +1,14 @@
 // Sample registry used in preview mode. Replace with reads from the registrar once deployed.
 
 export type NameRecord = {
+  id?: string; // token id (on-chain mode)
   label: string;
   owner: string;
   registeredAt: string; // ISO date
   expiresAt: string;
   bio: string;
   links: { kind: "x" | "github" | "web" | "farcaster"; value: string }[];
-  token?: { ticker: string; launchedAt: string; marketCapUsd: number; change24h: number };
+  token?: { ticker: string; launchedAt: string; address?: string; marketCapUsd?: number; change24h?: number };
 };
 
 const A = "0x7a3F9b21C4e0D5a6B8f1e2D3c4B5a69788c1D2e3";

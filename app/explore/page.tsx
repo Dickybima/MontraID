@@ -87,7 +87,7 @@ export default function Explore() {
             {n.token ? (
               <div className="text-right">
                 <p className="font-mono text-sm font-semibold text-brand">${n.token.ticker}</p>
-                <p className="text-xs text-ink-3">{n.token.marketCapUsd ? formatUsd(n.token.marketCapUsd) : "new"}</p>
+                <p className="text-xs text-ink-3">{n.token.marketCapUsd ? formatUsd(n.token.marketCapUsd) : "live"}</p>
               </div>
             ) : (
               <span className="text-xs text-ink-3">no token</span>

@@ -1,40 +1,38 @@
 # MontraID
 
-`.montra` names on **Elysium**: claim a readable name, own it as an NFT, and launch its ticker on **Montra**.
-Half of every name fee buys back and burns `$MID`.
+`.montra` names on **Elysium mainnet** (chain 99901, gas in HYPE): claim a readable name, own it as an NFT, and
+launch its ticker on **Montra**. Half of every name fee buys back and burns `$MID`.
 
-This repository currently holds the **frontend preview**. `lib/config.ts` has `contracts: null`, so search,
-pricing and every page work with sample data, and nothing is sent on-chain.
+- `/` web app (Next.js 16, Tailwind 4, viem)
+- `/contracts` Solidity contracts, tests and deploy scripts ([contracts/README.md](contracts/README.md))
 
-## Pages
+## Web app
 
 | Route | What it does |
 | --- | --- |
 | `/` | Hero search, features, profiles, how it works, FAQ |
-| `/<name>.montra` | Profile of a registered name, or the claim form if it is free |
+| `/<name>.montra` | Profile (bio, links, token, creator fees) or the claim form if the name is free |
 | `/explore` | Every name and token, with filters and sorting |
-| `/launch` | Launch a ticker from a name you own |
-| `/burn` | Buyback & burn analytics |
+| `/launch` | Your names and their tickers |
+| `/burn` | Buyback & burn figures |
 | `/dashboard` | Your names: extend, set primary |
 
 Press `Ctrl K` anywhere to search.
-
-## Run
 
 ```bash
 npm install
 npm run dev
 ```
 
-## Configure
+### Preview vs on-chain
 
-Everything specific to the deployment is in `lib/config.ts`: suffix, chain (Elysium testnet `99801`, gas in HYPE),
-launchpad link, prices, the burn token ticker and contract addresses. Sample names live in `lib/sample.ts`,
-and the preview wallet and state are in `lib/store.tsx`.
+With no contract addresses the site runs as a **preview** on sample data, and nothing is sent on-chain.
+After deploying the contracts, give the site their addresses in either of two ways:
 
-## Next steps
+- paste `contracts/deployments/elysium.json` into `deployed` in `lib/config.ts`, or
+- build with `NEXT_PUBLIC_MONTRAID_CONTRACTS='<contents of that file>'`.
 
-1. Contracts on Elysium: registrar (ERC-721), controller (pricing + oracle), resolver, reverse registrar,
-   fee splitter, buyback-burner, launchpad adapter for Montra.
-2. Replace `lib/store.tsx` with wagmi/viem reads and writes against those contracts.
-3. Confirm the Elysium mainnet chain ID and Montra's launch interface before going live.
+`NEXT_PUBLIC_ELYSIUM_RPC` overrides the RPC (the public `rpc.elysium.kinetiq.xyz` is rate-limited; use a provider
+endpoint in production). Names are read from contract events, so once there are many names an indexer will be faster.
+
+Everything else (suffix, prices shown in preview, launchpad link, burn token ticker) is in `lib/config.ts`.

@@ -1,22 +1,41 @@
 // MontraID site configuration.
 //
-// `contracts: null` runs the site as a preview: search, pricing and every page work
-// with sample data, and nothing is sent on-chain. After the contracts are deployed on
-// Elysium, fill in their addresses here.
+// `contracts: null` runs the site as a preview: search, pricing and every page work with sample
+// data, and nothing is sent on-chain. After `npm run deploy` in /contracts, either paste the
+// addresses from contracts/deployments/elysium.json into `deployed` below, or pass that file's
+// contents in the NEXT_PUBLIC_MONTRAID_CONTRACTS environment variable at build time.
+
+export type Contracts = {
+  registrar: `0x${string}`;
+  resolver: `0x${string}`;
+  controller: `0x${string}`;
+  priceSource: `0x${string}`;
+  splitter: `0x${string}`;
+  burner: `0x${string}`;
+  launchpad: `0x${string}`;
+  deployBlock: number;
+};
+
+// Paste contracts/deployments/elysium.json here after deploying (or use the env variable).
+const deployed: Contracts | null = null;
+
+const fromEnv = process.env.NEXT_PUBLIC_MONTRAID_CONTRACTS
+  ? (JSON.parse(process.env.NEXT_PUBLIC_MONTRAID_CONTRACTS) as Contracts)
+  : null;
 
 export const config = {
   appName: "MontraID",
   suffix: "montra",
-  // Token bought back and burned with half of every name fee. Placeholder until it exists.
+  // Token bought back and burned with half of every name fee. Placeholder ticker until it launches.
   burnToken: "MID",
 
   chain: {
     name: "Elysium",
-    // Elysium testnet. Kinetiq had not published final mainnet details when this was written:
-    // verify the mainnet chain ID against Kinetiq's own announcement before switching.
-    chainId: 99801,
+    chainId: 99901, // Elysium mainnet (Kinetiq), settles to HyperEVM
     nativeSymbol: "HYPE",
-    explorer: "https://elysium.kinetiq.xyz/testnet-explorer",
+    // Public RPC is shared and rate-limited: put a provider endpoint first for production.
+    rpc: process.env.NEXT_PUBLIC_ELYSIUM_RPC ? [process.env.NEXT_PUBLIC_ELYSIUM_RPC] : ["https://rpc.elysium.kinetiq.xyz"],
+    explorer: "https://elysium.kinetiq.xyz/explorer",
   },
 
   launchpad: {
@@ -26,28 +45,18 @@ export const config = {
   },
 
   pricing: {
-    // Yearly price in USD by name length (characters). Paid in HYPE at the live price.
+    // Yearly price in USD by name length. Mirrors MontraController's defaults (used in preview).
     byLength: { 3: 50, 4: 15, 5: 5 } as Record<number, number>,
     default: 1,
-    // From the third name in one wallet, each new name costs this much more.
     extraPerNameAfterTwo: 100,
     maxNamesPerWallet: 5,
-    // Used in preview mode only. With contracts set, the price comes from an oracle.
     previewHypeUsd: 36.4,
   },
 
   burnShare: 0.5,
   burnAddress: "0x000000000000000000000000000000000000dEaD",
 
-  contracts: null as null | {
-    registrar: string;
-    controller: string;
-    resolver: string;
-    reverseRegistrar: string;
-    launchpad: string;
-    burner: string;
-    splitter: string;
-  },
+  contracts: fromEnv ?? deployed,
 };
 
 export const isPreview = config.contracts === null;
