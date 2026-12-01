@@ -252,6 +252,7 @@ export type Burn = { from: string; amount: number; tx: string; block: string; ti
 /** $MID burned so far (balance of the dead address) and every transfer into it. */
 export async function loadMidBurns(): Promise<{ supply: number; burned: number; burns: Burn[] }> {
   const token = config.midToken;
+  if (!token) return { supply: 0, burned: 0, burns: [] };
   const dead = config.burnAddress as Address;
   const [supply, burned] = await Promise.all([
     publicClient.readContract({ address: token, abi: ERC20, functionName: "totalSupply" }),
