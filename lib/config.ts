@@ -29,7 +29,8 @@ const fromEnv = process.env.NEXT_PUBLIC_MONTRAID_CONTRACTS
 
 export const config = {
   appName: "MontraID",
-  siteUrl: "https://montraid.com",
+  // Canonical host: montraid.com redirects here, and link-preview crawlers (X) do not follow redirects for images.
+  siteUrl: "https://www.montraid.com",
   // Privy app id (public, safe to ship). Allowed origins are set in the Privy dashboard.
   privyAppId: process.env.NEXT_PUBLIC_PRIVY_APP_ID || "cmx3ed25z03a70gk0ks7k7uj8",
   x: { handle: "MontraID_", url: "https://x.com/MontraID_" },
