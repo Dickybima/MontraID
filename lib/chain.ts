@@ -239,6 +239,45 @@ export async function buyName(account: Address, id: string) {
   return send(account, { address: c().market!, abi: abi.market, functionName: "buy", args: [BigInt(id)], value: price });
 }
 
+// -------------------------------------------------------------------- $MID
+
+const ERC20 = parseAbi([
+  "event Transfer(address indexed from, address indexed to, uint256 value)",
+  "function totalSupply() view returns (uint256)",
+  "function balanceOf(address) view returns (uint256)",
+]);
+
+export type Burn = { from: string; amount: number; tx: string; block: string; time: string };
+
+/** $MID burned so far (balance of the dead address) and every transfer into it. */
+export async function loadMidBurns(): Promise<{ supply: number; burned: number; burns: Burn[] }> {
+  const token = config.midToken;
+  const dead = config.burnAddress as Address;
+  const [supply, burned] = await Promise.all([
+    publicClient.readContract({ address: token, abi: ERC20, functionName: "totalSupply" }),
+    publicClient.readContract({ address: token, abi: ERC20, functionName: "balanceOf", args: [dead] }),
+  ]);
+  const head = await publicClient.getBlockNumber({ cacheTime: 0 });
+  const logs = [];
+  const step = 100_000n;
+  for (let from = BigInt(config.midLaunchBlock); from <= head; from += step) {
+    const to = from + step - 1n > head ? head : from + step - 1n;
+    logs.push(...(await publicClient.getContractEvents({ address: token, abi: ERC20, eventName: "Transfer", args: { to: dead }, fromBlock: from, toBlock: to })));
+  }
+  const times = new Map<bigint, bigint>();
+  await Promise.all([...new Set(logs.map((l) => l.blockNumber))].map(async (b) => times.set(b, (await publicClient.getBlock({ blockNumber: b })).timestamp)));
+  const burns = logs
+    .map((l) => ({
+      from: l.args.from!,
+      amount: Number(l.args.value!) / 1e18,
+      tx: l.transactionHash,
+      block: l.blockNumber.toString(),
+      time: new Date(Number(times.get(l.blockNumber) ?? 0n) * 1000).toISOString(),
+    }))
+    .reverse();
+  return { supply: Number(supply) / 1e18, burned: Number(burned) / 1e18, burns };
+}
+
 export async function burnStats() {
   const k = c();
   const [burned, spent] = await Promise.all([

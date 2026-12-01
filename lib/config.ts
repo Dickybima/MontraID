@@ -37,6 +37,10 @@ export const config = {
   suffix: "montra",
   // Token bought back and burned with half of every name fee. Placeholder ticker until it launches.
   burnToken: "MID",
+  // $MID on Elysium, launched on Montra. Contract created by Montra's launcher in block 14497848.
+  midToken: "0xf1dCC4e14df3b7919165081c4b857f83EAB8ce28" as `0x${string}`,
+  midLaunchBlock: 14497848,
+  midDeployer: "0xede7bb055b125384af9220ae158c216c4844709f",
 
   chain: {
     name: "Elysium",

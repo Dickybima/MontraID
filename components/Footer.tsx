@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
 import { config } from "@/lib/config";
+import { MidCA } from "./MidCA";
 
 export function Footer() {
   return (
@@ -13,6 +14,7 @@ export function Footer() {
             Buy and sell them on the market. An independent project, not affiliated with Kinetiq or
             Elysium. Nothing here is financial advice.
           </p>
+          <MidCA compact />
         </div>
         <nav className="space-y-2 text-sm">
           <p className="font-mono text-[11px] uppercase tracking-wider text-ink-3">App</p>

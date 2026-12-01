@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { NameSearch } from "@/components/NameSearch";
 import { Avatar } from "@/components/Avatar";
+import { MidCA } from "@/components/MidCA";
 import { useStore } from "@/lib/store";
 import { config } from "@/lib/config";
 import { formatUsd, fullName } from "@/lib/names";
@@ -334,6 +335,9 @@ export default function Home() {
             </div>
             <NameSearch large />
             <p className="mt-3 px-1 text-sm text-ink-3">Start typing to check if a name is free. Paste an address to see its names.</p>
+            <div className="mt-6 flex justify-center">
+              <MidCA compact />
+            </div>
           </div>
         </div>
 
