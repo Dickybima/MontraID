@@ -30,7 +30,7 @@ const FAQ = [
   },
   {
     q: "Where do the fees go?",
-    a: `Name fees and market fees go to a splitter contract: half to the team and half to a buyback contract that will buy and burn $${T}. That contract has no withdraw function.`,
+    a: `Name fees and the 2.5% market fee go to the MontraID team wallet, which funds the project and buybacks of $${T} once it launches. Every buyback and burn will be published with its onchain transaction.`,
   },
   {
     q: "What is a primary name?",
