@@ -54,7 +54,7 @@ export const config = {
 
   pricing: {
     // Yearly price in USD by name length. Mirrors MontraController's defaults (used in preview).
-    byLength: { 3: 50, 4: 15, 5: 5 } as Record<number, number>,
+    byLength: { 3: 5, 4: 3, 5: 1 } as Record<number, number>,
     default: 0, // 6+ characters are free (set on-chain with setYearlyPrices)
     extraPerNameAfterTwo: 100,
     maxNamesPerWallet: 5,
