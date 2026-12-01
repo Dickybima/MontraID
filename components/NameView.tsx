@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { config, isPreview } from "@/lib/config";
 import { useStore, type Quote } from "@/lib/store";
-import { formatNative, formatUsd, fullName, normalize, shortAddr, validate } from "@/lib/names";
+import { formatNative, fullName, normalize, priceLabel, shortAddr, validate } from "@/lib/names";
 import { Avatar } from "./Avatar";
 import { useAction } from "./useAction";
 
@@ -119,7 +119,7 @@ function Register({ label }: { label: string }) {
               disabled={!q || pending !== null}
               onClick={() => run("register", () => register(label, years, makePrimary)).then((ok) => ok && setDone(true))}
             >
-              {pending === "register" ? "Confirm in your wallet…" : q ? `Claim for ${formatNative(q.hype)}` : "Getting price…"}
+              {pending === "register" ? "Confirm in your wallet…" : !q ? "Getting price…" : q.hype < 1e-9 ? "Claim for free" : `Claim for ${formatNative(q.hype)}`}
             </button>
           )}
           <ErrorLine error={error ?? qErr} />
@@ -129,9 +129,9 @@ function Register({ label }: { label: string }) {
       <div className="card h-fit p-6 text-sm">
         <p className="font-semibold">Price</p>
         <dl className="mt-3 space-y-2">
-          <div className="flex justify-between"><dt className="text-ink-2">{years} year{years > 1 ? "s" : ""}</dt><dd>{q ? formatUsd(q.usd) : "…"}</dd></div>
-          <div className="flex justify-between border-t border-line pt-2 font-semibold"><dt>Total</dt><dd>{q ? formatUsd(q.usd) : "…"}</dd></div>
-          <div className="flex justify-between text-ink-3"><dt>In {config.chain.nativeSymbol}</dt><dd className="font-mono">{q ? formatNative(q.hype) : "…"}</dd></div>
+          <div className="flex justify-between"><dt className="text-ink-2">{years} year{years > 1 ? "s" : ""}</dt><dd>{q ? priceLabel(q.usd) : "…"}</dd></div>
+          <div className="flex justify-between border-t border-line pt-2 font-semibold"><dt>Total</dt><dd>{q ? priceLabel(q.usd) : "…"}</dd></div>
+          <div className="flex justify-between text-ink-3"><dt>In {config.chain.nativeSymbol}</dt><dd className="font-mono">{q ? (q.hype < 1e-9 ? "0 HYPE" : formatNative(q.hype)) : "…"}</dd></div>
         </dl>
         <p className="mt-4 text-xs text-ink-3">
           From a wallet&apos;s third name, each new name costs ${config.pricing.extraPerNameAfterTwo} more (included above when it applies).

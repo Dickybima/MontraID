@@ -94,6 +94,24 @@ describe("MontraController", () => {
     await expect(controller.connect(alice).register("sixth", YEAR, false, { value: hype })).to.be.revertedWithCustomError(controller, "WalletLimit");
   });
 
+  it("makes 6+ character names free when the default price is 0, keeping short names paid", async () => {
+    const { controller, registrar, splitter, owner, alice } = await deploy();
+    await controller.connect(owner).setYearlyPrices([3, 4, 5], [50n * E18, 15n * E18, 5n * E18], 0);
+    const [usd, hype] = await controller.registerPrice("freebie", YEAR, alice.address);
+    expect(usd).to.equal(0n);
+    expect(hype).to.equal(0n);
+    await controller.connect(alice).register("freebie", YEAR, true); // no HYPE sent at all
+    expect(await registrar.ownerOf(await registrar.idOf("freebie"))).to.equal(alice.address);
+    expect(await ethers.provider.getBalance(splitter)).to.equal(0n);
+    const [, renew] = await controller.renewPrice("freebie", YEAR);
+    expect(renew).to.equal(0n);
+    await controller.connect(alice).renew("freebie", YEAR);
+    // Short names still cost money.
+    const [usd5] = await controller.registerPrice("abcde", YEAR, alice.address);
+    expect(usd5).to.equal(5n * E18);
+    await expect(controller.connect(alice).setYearlyPrices([3], [1], 0)).to.be.revertedWithCustomError(controller, "OwnableUnauthorizedAccount");
+  });
+
   it("reverts on a stale price", async () => {
     const { controller, price, alice } = await deploy();
     await time.increase(3601);

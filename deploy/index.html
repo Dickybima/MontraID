@@ -105,6 +105,19 @@
     </div>
   </section>
 
+  <section id="step-prices" class="card hidden">
+    <h2>Harga nama (USD per tahun)</h2>
+    <p class="hint">Isi 0 untuk gratis. "6+ huruf" berlaku untuk semua nama 6 huruf atau lebih. Mulai nama ke-3 di satu wallet tetap ada tambahan $100 (melindungi dari borongan nama). Hanya wallet admin yang bisa menyimpan.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px">
+      <label>3 huruf<input id="p3" inputmode="decimal" /></label>
+      <label>4 huruf<input id="p4" inputmode="decimal" /></label>
+      <label>5 huruf<input id="p5" inputmode="decimal" /></label>
+      <label>6+ huruf<input id="p6" inputmode="decimal" /></label>
+    </div>
+    <button id="prices-btn" class="ghost">Simpan harga</button>
+    <div id="prices-note" class="hint"></div>
+  </section>
+
   <section id="step-price" class="card hidden">
     <h2>Perbarui harga HYPE</h2>
     <p class="hint">Harga nama dihitung dalam USD lalu dibayar dengan HYPE. Harga HYPE yang tercatat berlaku 30 hari. Perbarui di sini sebelum lewat 30 hari, atau kalau harga HYPE sudah banyak berubah. Hanya wallet admin yang bisa.</p>

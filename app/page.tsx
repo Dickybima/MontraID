@@ -22,7 +22,7 @@ const FAQ = [
   },
   {
     q: "How much does a name cost?",
-    a: `Names are priced per year in USD and paid in ${N} at the live price. Short names cost more: 3 characters ${formatUsd(config.pricing.byLength[3])}, 4 characters ${formatUsd(config.pricing.byLength[4])}, 5 characters ${formatUsd(config.pricing.byLength[5])}, 6 or more ${formatUsd(config.pricing.default)}. A wallet's first two names cost just that; from the third, each new one costs ${formatUsd(config.pricing.extraPerNameAfterTwo)} more, up to ${config.pricing.maxNamesPerWallet} names. The exact ${N} amount is shown before you sign.`,
+    a: `Names are priced per year in USD and paid in ${N} at the live price. Short names cost more: 3 characters ${formatUsd(config.pricing.byLength[3])}, 4 characters ${formatUsd(config.pricing.byLength[4])}, 5 characters ${formatUsd(config.pricing.byLength[5])}, 6 or more characters ${config.pricing.default === 0 ? "free" : formatUsd(config.pricing.default)}. A wallet's first two names cost just that; from the third, each new one costs ${formatUsd(config.pricing.extraPerNameAfterTwo)} more, up to ${config.pricing.maxNamesPerWallet} names. The exact ${N} amount is shown before you sign.`,
   },
   {
     q: "Can I sell my name?",
@@ -384,7 +384,7 @@ export default function Home() {
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {[
             { c: "mint" as Color, t: "Search", d: "Check any name instantly. 3 to 63 characters: a-z, 0-9 and hyphens.", tag: <Tag label="montra" color="mint" /> },
-            { c: "lilac" as Color, t: "Claim", d: `Pay in ${N} at the live price. The name lands in your wallet as an NFT and can be your primary name.`, tag: <span className="font-mono text-sm">{formatUsd(config.pricing.default)} / year</span> },
+            { c: "lilac" as Color, t: "Claim", d: `Pay in ${N} at the live price. The name lands in your wallet as an NFT and can be your primary name.`, tag: <span className="font-mono text-sm">{config.pricing.default === 0 ? "6+ letters: free" : `${formatUsd(config.pricing.default)} / year`}</span> },
             { c: "peach" as Color, t: "Keep or sell", d: `Use it as your name, or list it for sale in ${N}. Buy other names straight from their owners.`, tag: <span className="font-mono text-sm">for sale · 5 {N}</span> },
           ].map((s, i) => (
             <div key={s.t} className="rounded-3xl p-6" style={{ background: `var(--${s.c})`, color: `var(--${s.c}-ink)` }}>

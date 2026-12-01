@@ -52,7 +52,7 @@ let account: Address | null = null;
 let artifacts: Artifacts;
 
 /** The live deployment the website uses (lib/deployment.json in the repo), if any. */
-type Live = { registrar: Address; splitter: Address; priceSource: Address; owner?: Address; market?: Address };
+type Live = { registrar: Address; splitter: Address; priceSource: Address; controller: Address; owner?: Address; market?: Address };
 let live: Live | null = null;
 
 function provider() {
@@ -126,7 +126,9 @@ async function connect() {
     if (live) {
       show("step-live");
       show("step-price");
+      show("step-prices");
       checkMarket();
+      loadPrices();
     } else {
       show("step-config");
       renderProgress();
@@ -326,6 +328,54 @@ async function updatePrice() {
 
 const marketKey = () => `montraid-market-${account}`;
 
+// ------------------------------------------------------------ name prices
+
+const LENGTHS = [3n, 4n, 5n];
+
+async function loadPrices() {
+  if (!live?.controller) return;
+  const abi = artifacts.MontraController.abi;
+  try {
+    const [p3, p4, p5, d] = await Promise.all([
+      ...LENGTHS.map((l) => rpcClient.readContract({ address: live!.controller, abi, functionName: "yearlyUsdByLength", args: [l] }) as Promise<bigint>),
+      rpcClient.readContract({ address: live!.controller, abi, functionName: "defaultYearlyUsd" }) as Promise<bigint>,
+    ]);
+    const usd = (x: bigint) => String(Number(formatEther(x)));
+    $<HTMLInputElement>("p3").value = usd(p3 || d);
+    $<HTMLInputElement>("p4").value = usd(p4 || d);
+    $<HTMLInputElement>("p5").value = usd(p5 || d);
+    $<HTMLInputElement>("p6").value = usd(d);
+  } catch (e) {
+    $("prices-note").textContent = "Tidak bisa membaca harga: " + errText(e);
+  }
+}
+
+async function savePrices() {
+  setError(null);
+  if (!live?.controller) return setError("Kontrak controller tidak ditemukan.");
+  const vals = ["p3", "p4", "p5", "p6"].map((id) => $<HTMLInputElement>(id).value.trim());
+  if (vals.some((v) => v === "" || !(Number(v) >= 0))) return setError("Isi semua harga (angka, 0 = gratis).");
+  const [u3, u4, u5, u6] = vals.map((v) => parseEther(Number(v).toFixed(6)));
+  // A per-length price of 0 means "use the default" in the contract, so a free short name is
+  // stored as 1 wei of USD (rounds to 0 HYPE) rather than 0.
+  const fix = (u: bigint) => (u === 0n ? 1n : u);
+  const btn = $<HTMLButtonElement>("prices-btn");
+  btn.disabled = true;
+  try {
+    await ensureChain();
+    const hash = await sendTx({
+      to: live.controller,
+      data: encodeFunctionData({ abi: artifacts.MontraController.abi, functionName: "setYearlyPrices", args: [LENGTHS, [fix(u3), fix(u4), fix(u5)], u6] }),
+    });
+    await pub().waitForTransactionReceipt({ hash });
+    $("prices-note").textContent = `Tersimpan: 3 huruf $${vals[0]}, 4 huruf $${vals[1]}, 5 huruf $${vals[2]}, 6+ huruf $${vals[3]} per tahun.`;
+  } catch (e) {
+    setError(errText(e));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 async function checkMarket() {
   const status = $("market-status");
   let addr = live?.market;
@@ -382,6 +432,7 @@ async function boot() {
     if (r.ok) live = await r.json();
   } catch {}
   $("deploy-market").addEventListener("click", deployMarket);
+  $("prices-btn").addEventListener("click", savePrices);
   $("connect").addEventListener("click", connect);
   $("deploy").addEventListener("click", deploy);
   $("copy").addEventListener("click", copyResult);

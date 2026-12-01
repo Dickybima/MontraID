@@ -55,6 +55,11 @@ export function formatUsd(n: number) {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n < 10 ? 2 : 0 });
 }
 
+/** "$15" for a price, "Free" for a free name (anything under a thousandth of a cent). */
+export function priceLabel(usd: number) {
+  return usd < 0.00001 ? "Free" : formatUsd(usd);
+}
+
 export function shortAddr(a: string) {
   return `${a.slice(0, 6)}…${a.slice(-4)}`;
 }
