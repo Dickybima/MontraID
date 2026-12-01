@@ -105,6 +105,16 @@
     </div>
   </section>
 
+  <section id="step-fees" class="card hidden">
+    <h2>Pembayaran 100% ke wallet tim</h2>
+    <p class="hint">Memasang Controller baru yang mengirim seluruh biaya pendaftaran dan perpanjangan langsung ke wallet tim, menyalin harga yang berlaku, lalu menonaktifkan Controller lama. Biaya Market (2,5%) juga diarahkan ke wallet tim. Nama yang sudah terdaftar tidak berubah. Sekitar 4–5 transaksi.</p>
+    <label for="fees-team">Wallet tim (penerima 100%)</label>
+    <input id="fees-team" placeholder="0x…" autocomplete="off" spellcheck="false" />
+    <button id="fees-btn">Arahkan 100% ke wallet tim</button>
+    <ol id="fees-progress"></ol>
+    <div id="fees-done" class="ok hidden" style="margin-top:12px"></div>
+  </section>
+
   <section id="step-prices" class="card hidden">
     <h2>Harga nama (USD per tahun)</h2>
     <p class="hint">Isi 0 untuk gratis. "6+ huruf" berlaku untuk semua nama 6 huruf atau lebih. Mulai nama ke-3 di satu wallet tetap ada tambahan $100 (melindungi dari borongan nama). Hanya wallet admin yang bisa menyimpan.</p>

@@ -52,7 +52,7 @@ let account: Address | null = null;
 let artifacts: Artifacts;
 
 /** The live deployment the website uses (lib/deployment.json in the repo), if any. */
-type Live = { registrar: Address; splitter: Address; priceSource: Address; controller: Address; owner?: Address; market?: Address };
+type Live = { registrar: Address; resolver: Address; splitter: Address; priceSource: Address; controller: Address; owner?: Address; team?: Address; market?: Address };
 let live: Live | null = null;
 
 function provider() {
@@ -127,8 +127,10 @@ async function connect() {
       show("step-live");
       show("step-price");
       show("step-prices");
+      show("step-fees");
       checkMarket();
       loadPrices();
+      initFees();
     } else {
       show("step-config");
       renderProgress();
@@ -376,6 +378,123 @@ async function savePrices() {
   }
 }
 
+// ------------------------------------------------- 100% of fees to the team
+
+const FEE_STEPS = [
+  ["controller", "Pasang Controller baru (biaya → wallet tim)"],
+  ["prices", "Salin harga dan aturan wallet"],
+  ["enable", "Aktifkan Controller baru"],
+  ["disable", "Nonaktifkan Controller lama"],
+  ["market", "Biaya Market → wallet tim"],
+] as const;
+const feesKey = () => `montraid-fees-${account}`;
+function feesSaved(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(feesKey()) || "{}");
+  } catch {
+    return {};
+  }
+}
+function feesSave(s: Record<string, string>) {
+  try {
+    localStorage.setItem(feesKey(), JSON.stringify(s));
+  } catch {}
+}
+function renderFees(active?: string) {
+  const s = feesSaved();
+  $("fees-progress").innerHTML = FEE_STEPS.filter(([k]) => k !== "market" || live?.market)
+    .map(([k, label], i) => {
+      const done = !!s[k];
+      const cls = done ? "done" : k === active ? "active" : "";
+      return `<li class="${cls}"><span class="mark">${done ? "✓" : k === active ? "…" : i + 1}</span><span>${label}</span></li>`;
+    })
+    .join("");
+}
+
+async function initFees() {
+  const team = $<HTMLInputElement>("fees-team");
+  if (!team.value) team.value = live?.team ?? account!;
+  renderFees();
+  const s = feesSaved();
+  if (live?.owner && live.owner.toLowerCase() !== account!.toLowerCase()) {
+    $<HTMLButtonElement>("fees-btn").disabled = true;
+    $("fees-done").textContent = "Hubungkan wallet admin untuk memakai fitur ini.";
+    show("fees-done");
+  } else if (s.market || (s.disable && !live?.market)) {
+    showFeesDone(s.controller);
+  }
+}
+
+function showFeesDone(controller: string) {
+  $("fees-done").innerHTML = `Selesai. Controller baru: <span style="font-family:ui-monospace,monospace;overflow-wrap:anywhere">${controller}</span>. Kabari Claude di chat: "biaya sudah 100% ke wallet tim".`;
+  show("fees-done");
+}
+
+async function switchFees() {
+  setError(null);
+  if (!live) return;
+  const team = $<HTMLInputElement>("fees-team").value.trim();
+  if (!isAddress(team)) return setError("Alamat wallet tim tidak valid.");
+  const btn = $<HTMLButtonElement>("fees-btn");
+  btn.disabled = true;
+  const C = artifacts.MontraController.abi;
+  const R = artifacts.MontraRegistrar.abi;
+  try {
+    await ensureChain();
+    const s = feesSaved();
+    const step = async (k: string, fn: () => Promise<string | void>) => {
+      if (s[k]) return;
+      renderFees(k);
+      s[k] = (await fn()) || "done";
+      feesSave(s);
+      renderFees();
+    };
+    const wait = async (hash: Hex) => {
+      const r = await pub().waitForTransactionReceipt({ hash });
+      if (r.status !== "success") throw new Error("Transaksi gagal");
+      return r;
+    };
+    const read = (fn: string, args: unknown[] = []) => rpcClient.readContract({ address: live!.controller, abi: C, functionName: fn, args }) as Promise<bigint>;
+
+    await step("controller", async () => {
+      const a = artifacts.MontraController;
+      const hash = await sendTx({ data: encodeDeployData({ abi: a.abi, bytecode: a.bytecode, args: [account, live!.registrar, live!.resolver, live!.priceSource, getAddress(team)] }) });
+      const r = await wait(hash);
+      if (!r.contractAddress) throw new Error("Deploy Controller gagal");
+      return r.contractAddress;
+    });
+    const next = s.controller as Address;
+
+    await step("prices", async () => {
+      const lengths = [3n, 4n, 5n];
+      const usd = await Promise.all(lengths.map((l) => read("yearlyUsdByLength", [l])));
+      const def = await read("defaultYearlyUsd");
+      const extra = await read("extraUsdAfterTwo");
+      const max = await read("maxPerWallet");
+      await wait(await sendTx({ to: next, data: encodeFunctionData({ abi: C, functionName: "setYearlyPrices", args: [lengths, usd, def] }) }));
+      await wait(await sendTx({ to: next, data: encodeFunctionData({ abi: C, functionName: "setWalletRules", args: [extra, max] }) }));
+    });
+    await step("enable", async () => {
+      await wait(await sendTx({ to: live!.registrar, data: encodeFunctionData({ abi: R, functionName: "setController", args: [next, true] }) }));
+    });
+    await step("disable", async () => {
+      await wait(await sendTx({ to: live!.registrar, data: encodeFunctionData({ abi: R, functionName: "setController", args: [live!.controller, false] }) }));
+    });
+    if (live.market) {
+      await step("market", async () => {
+        const M = artifacts.NameMarket.abi;
+        const bps = (await rpcClient.readContract({ address: live!.market!, abi: M, functionName: "feeBps" })) as bigint;
+        await wait(await sendTx({ to: live!.market!, data: encodeFunctionData({ abi: M, functionName: "setFee", args: [getAddress(team), bps] }) }));
+      });
+    }
+    showFeesDone(next);
+  } catch (e) {
+    setError(errText(e) + " — klik tombolnya lagi untuk melanjutkan dari langkah terakhir.");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 async function checkMarket() {
   const status = $("market-status");
   let addr = live?.market;
@@ -433,6 +552,7 @@ async function boot() {
   } catch {}
   $("deploy-market").addEventListener("click", deployMarket);
   $("prices-btn").addEventListener("click", savePrices);
+  $("fees-btn").addEventListener("click", switchFees);
   $("connect").addEventListener("click", connect);
   $("deploy").addEventListener("click", deploy);
   $("copy").addEventListener("click", copyResult);
