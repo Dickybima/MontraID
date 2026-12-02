@@ -21,12 +21,12 @@ export default function Burn() {
   if (!config.midToken) {
     return (
       <div className="mx-auto max-w-2xl px-5 py-24 text-center">
-        <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-ink">Relaunching soon</span>
+        <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-ink">Launching soon</span>
         <h1 className="display mt-5 text-5xl sm:text-6xl">
           ${config.burnToken} <span className="display-i">buyback &amp; burn</span>
         </h1>
         <p className="mx-auto mt-4 max-w-lg text-ink-2">
-          ${config.burnToken} is being relaunched with the correct name. Once it is live, this page tracks every buyback and burn onchain. The
+          ${config.burnToken} launches soon on {config.launchpad.name}. Once it is live, this page tracks every buyback and burn onchain. The
           official contract address will be posted only on @{config.x.handle} and here.
         </p>
       </div>

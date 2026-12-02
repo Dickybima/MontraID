@@ -241,7 +241,7 @@ export async function buyName(account: Address, id: string) {
   return send(account, { address: c().market!, abi: abi.market, functionName: "buy", args: [BigInt(id)], value: price });
 }
 
-// -------------------------------------------------------------------- $MID
+// --------------------------------------------------------------- token ($ID)
 
 const ERC20 = parseAbi([
   "event Transfer(address indexed from, address indexed to, uint256 value)",
@@ -251,7 +251,7 @@ const ERC20 = parseAbi([
 
 export type Burn = { from: string; amount: number; tx: string; block: string; time: string };
 
-/** $MID burned so far (balance of the dead address) and every transfer into it. */
+/** Tokens burned so far (balance of the dead address) and every transfer into it. */
 export async function loadMidBurns(): Promise<{ supply: number; burned: number; burns: Burn[] }> {
   const token = config.midToken;
   if (!token) return { supply: 0, burned: 0, burns: [] };

@@ -36,13 +36,13 @@ export const config = {
   x: { handle: "MontraID_", url: "https://x.com/MontraID_" },
   suffix: "montra",
   // Token bought back and burned with half of every name fee. Placeholder ticker until it launches.
-  burnToken: "MID",
-  // Official $MID on Elysium: "MontraID" / MID, launched on Montra (block 14530531). Set to null to
-  // show "relaunching soon" instead. The first launch (0xf1dC…ce28, misspelled "MontaID") is NOT official.
-  // Hidden for now at the owner's request (relaunch 0x1581…6F70, block 14530531, is on hold).
+  // Token ticker. Bought back and burned with protocol fees.
+  burnToken: "ID",
+  // Official $ID token on Elysium (launched on Montra). null until it is launched: the site then shows
+  // "relaunching soon" instead of a CA. Earlier $MID launches (0xf1dC…ce28, 0x1581…6F70) are NOT official.
   midToken: null as `0x${string}` | null,
-  midLaunchBlock: 14530531,
-  midDeployer: "0xede7bb055b125384af9220ae158c216c4844709f",
+  midLaunchBlock: 0,
+  midDeployer: "",
 
   chain: {
     name: "Elysium",

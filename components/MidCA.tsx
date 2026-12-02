@@ -12,7 +12,7 @@ export function MidCA({ compact = false }: { compact?: boolean }) {
       <div className={`inline-flex items-center gap-2 rounded-xl border border-line bg-card ${compact ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm"}`}>
         <span className="h-1.5 w-1.5 rounded-full bg-accent" />
         <span className="font-semibold">${config.burnToken}</span>
-        <span className="text-ink-2">relaunching soon · official CA only on @{config.x.handle}</span>
+        <span className="text-ink-2">launching soon · official CA only on @{config.x.handle}</span>
       </div>
     );
   }
