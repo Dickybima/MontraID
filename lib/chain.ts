@@ -108,9 +108,11 @@ export async function loadNames(): Promise<NameRecord[]> {
     scanLogs((fromBlock, toBlock) =>
       publicClient.getContractEvents({ address: k.registrar, abi: abi.registrar, eventName: "NameRegistered", fromBlock, toBlock }),
     ),
-    scanLogs((fromBlock, toBlock) =>
-      publicClient.getContractEvents({ address: k.launchpad, abi: abi.launchpad, eventName: "Launched", fromBlock, toBlock }),
-    ),
+    k.launchpad
+      ? scanLogs((fromBlock, toBlock) =>
+          publicClient.getContractEvents({ address: k.launchpad!, abi: abi.launchpad, eventName: "Launched", fromBlock, toBlock }),
+        )
+      : Promise.resolve([]),
   ]);
 
   // Latest registration per label (a lapsed name can be registered again).
@@ -415,7 +417,7 @@ export type LaunchOptions = { image: string; description: string; x: string; web
 
 export async function launch(account: Address, label: string, o: LaunchOptions) {
   return send(account, {
-    address: c().launchpad,
+    address: c().launchpad!,
     abi: abi.launchpad,
     functionName: "launch",
     args: [label, { tokenName: label, image: o.image, description: o.description, website: o.website, x: o.x, minTokensOut: 0n }],
@@ -424,11 +426,11 @@ export async function launch(account: Address, label: string, o: LaunchOptions) 
 }
 
 export async function claimFees(account: Address, id: string) {
-  return send(account, { address: c().launchpad, abi: abi.launchpad, functionName: "claimFees", args: [BigInt(id)] });
+  return send(account, { address: c().launchpad!, abi: abi.launchpad, functionName: "claimFees", args: [BigInt(id)] });
 }
 
 export async function vaultOf(id: string) {
-  return publicClient.readContract({ address: c().launchpad, abi: abi.launchpad, functionName: "vaultOf", args: [BigInt(id)] });
+  return publicClient.readContract({ address: c().launchpad!, abi: abi.launchpad, functionName: "vaultOf", args: [BigInt(id)] });
 }
 
 export async function withdrawVaultHype(account: Address, id: string) {

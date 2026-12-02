@@ -12,7 +12,7 @@ export type Contracts = {
   priceSource: `0x${string}`;
   splitter: `0x${string}`;
   burner: `0x${string}`;
-  launchpad: `0x${string}`;
+  launchpad?: `0x${string}`;
   /** NameMarket (buy/sell names). Optional: the market page says coming soon until it's set. */
   market?: `0x${string}`;
   deployBlock: number;
@@ -39,7 +39,8 @@ export const config = {
   burnToken: "MID",
   // Official $MID on Elysium: "MontraID" / MID, launched on Montra (block 14530531). Set to null to
   // show "relaunching soon" instead. The first launch (0xf1dC…ce28, misspelled "MontaID") is NOT official.
-  midToken: "0x15811858FA8Bf2bD4C307e47E0fdeB3D02826F70" as `0x${string}` | null,
+  // Hidden for now at the owner's request (relaunch 0x1581…6F70, block 14530531, is on hold).
+  midToken: null as `0x${string}` | null,
   midLaunchBlock: 14530531,
   midDeployer: "0xede7bb055b125384af9220ae158c216c4844709f",
 

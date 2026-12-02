@@ -105,6 +105,21 @@
     </div>
   </section>
 
+  <section id="step-reset" class="card hidden">
+    <h2>Reset nama (mulai dari nol)</h2>
+    <p class="hint">Memasang sistem nama baru: Registrar, Resolver, Controller (biaya 100% ke wallet tim, harga yang berlaku disalin) dan Market. Semua nama yang sudah terdaftar tidak lagi dipakai website, dan nama-nama itu bisa diklaim lagi dari nol. Sistem lama dinonaktifkan. Sekitar 8 transaksi.</p>
+    <label for="reset-team">Wallet tim (penerima 100% biaya)</label>
+    <input id="reset-team" placeholder="0x…" autocomplete="off" spellcheck="false" />
+    <label style="display:flex;gap:8px;align-items:flex-start;font-weight:500;margin-top:14px"><input id="reset-confirm" type="checkbox" style="width:auto;margin-top:3px" /> Saya mengerti semua nama yang sudah terdaftar akan direset.</label>
+    <button id="reset-btn">Reset dan pasang sistem nama baru</button>
+    <ol id="reset-progress"></ol>
+    <div id="reset-done" class="hidden" style="margin-top:12px">
+      <div class="ok">Selesai. Klik <b>Salin</b> lalu kirim teks ini ke Claude di chat.</div>
+      <textarea id="reset-result" readonly style="min-height:150px;margin-top:10px"></textarea>
+      <button id="reset-copy" class="ghost">Salin</button>
+    </div>
+  </section>
+
   <section id="step-fees" class="card hidden">
     <h2>Pembayaran 100% ke wallet tim</h2>
     <p class="hint">Memasang Controller baru yang mengirim seluruh biaya pendaftaran dan perpanjangan langsung ke wallet tim, menyalin harga yang berlaku, lalu menonaktifkan Controller lama. Biaya Market (2,5%) juga diarahkan ke wallet tim. Nama yang sudah terdaftar tidak berubah. Sekitar 4–5 transaksi.</p>

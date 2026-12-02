@@ -52,7 +52,7 @@ let account: Address | null = null;
 let artifacts: Artifacts;
 
 /** The live deployment the website uses (lib/deployment.json in the repo), if any. */
-type Live = { registrar: Address; resolver: Address; splitter: Address; priceSource: Address; controller: Address; owner?: Address; team?: Address; market?: Address };
+type Live = { registrar: Address; resolver: Address; splitter: Address; priceSource: Address; controller: Address; owner?: Address; team?: Address; feesTo?: Address; market?: Address };
 let live: Live | null = null;
 
 function provider() {
@@ -131,6 +131,8 @@ async function connect() {
       checkMarket();
       loadPrices();
       initFees();
+      initReset();
+      show("step-reset");
     } else {
       show("step-config");
       renderProgress();
@@ -411,6 +413,122 @@ function renderFees(active?: string) {
     .join("");
 }
 
+// ----------------------------------------------------- reset the namespace
+
+const RESET_STEPS = [
+  ["registrar", "Registrar baru (NFT nama .montra)"],
+  ["resolver", "Resolver baru"],
+  ["controller", "Controller baru (biaya → wallet tim)"],
+  ["prices", "Salin harga dan aturan wallet"],
+  ["enable", "Aktifkan Controller di Registrar baru"],
+  ["market", "Market baru (2,5% → wallet tim)"],
+  ["retire", "Nonaktifkan sistem lama"],
+] as const;
+const resetKey = () => `montraid-reset-${account}`;
+function resetSaved(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(resetKey()) || "{}");
+  } catch {
+    return {};
+  }
+}
+function resetSave(s: Record<string, string>) {
+  try {
+    localStorage.setItem(resetKey(), JSON.stringify(s));
+  } catch {}
+}
+function renderReset(active?: string) {
+  const s = resetSaved();
+  $("reset-progress").innerHTML = RESET_STEPS.map(([k, label], i) => {
+    const done = !!s[k];
+    const cls = done ? "done" : k === active ? "active" : "";
+    return `<li class="${cls}"><span class="mark">${done ? "✓" : k === active ? "…" : i + 1}</span><span>${label}</span></li>`;
+  }).join("");
+}
+function resetResult() {
+  const s = resetSaved();
+  return { chainId: CHAIN_ID, deployBlock: Number(s.deployBlock), registrar: s.registrar, resolver: s.resolver, controller: s.controller, market: s.market, feesTo: s.team };
+}
+function showResetDone() {
+  $<HTMLTextAreaElement>("reset-result").value = JSON.stringify(resetResult(), null, 2);
+  show("reset-done");
+}
+
+function initReset() {
+  const team = $<HTMLInputElement>("reset-team");
+  if (!team.value) team.value = live?.feesTo ?? live?.team ?? account!;
+  renderReset();
+  if (live?.owner && live.owner.toLowerCase() !== account!.toLowerCase()) {
+    $<HTMLButtonElement>("reset-btn").disabled = true;
+    $("reset-progress").innerHTML = "<li>Hubungkan wallet admin untuk memakai fitur ini.</li>";
+  } else if (resetSaved().retire) {
+    showResetDone();
+  }
+}
+
+async function resetNames() {
+  setError(null);
+  if (!live) return;
+  if (!$<HTMLInputElement>("reset-confirm").checked) return setError("Centang dulu konfirmasi reset.");
+  const team = $<HTMLInputElement>("reset-team").value.trim();
+  if (!isAddress(team)) return setError("Alamat wallet tim tidak valid.");
+  const btn = $<HTMLButtonElement>("reset-btn");
+  btn.disabled = true;
+  const C = artifacts.MontraController.abi;
+  const R = artifacts.MontraRegistrar.abi;
+  try {
+    await ensureChain();
+    const s = resetSaved();
+    s.team = getAddress(team);
+    resetSave(s);
+    const wait = async (hash: Hex) => {
+      const r = await pub().waitForTransactionReceipt({ hash });
+      if (r.status !== "success") throw new Error("Transaksi gagal");
+      return r;
+    };
+    const deploy = async (name: string, args: unknown[]) => {
+      const a = artifacts[name];
+      const r = await wait(await sendTx({ data: encodeDeployData({ abi: a.abi, bytecode: a.bytecode, args }) }));
+      if (!r.contractAddress) throw new Error(`Deploy ${name} gagal`);
+      if (!s.deployBlock) s.deployBlock = r.blockNumber.toString();
+      return r.contractAddress as string;
+    };
+    const step = async (k: string, fn: () => Promise<string | void>) => {
+      if (s[k]) return;
+      renderReset(k);
+      s[k] = (await fn()) || "done";
+      resetSave(s);
+      renderReset();
+    };
+    const readOld = (fn: string, args: unknown[] = []) => rpcClient.readContract({ address: live!.controller, abi: C, functionName: fn, args }) as Promise<bigint>;
+
+    await step("registrar", () => deploy("MontraRegistrar", [account]));
+    await step("resolver", () => deploy("MontraResolver", [s.registrar]));
+    await step("controller", () => deploy("MontraController", [account, s.registrar, s.resolver, live!.priceSource, s.team]));
+    await step("prices", async () => {
+      const lengths = [3n, 4n, 5n];
+      const usd = await Promise.all(lengths.map((l) => readOld("yearlyUsdByLength", [l])));
+      const def = await readOld("defaultYearlyUsd");
+      const extra = await readOld("extraUsdAfterTwo");
+      const max = await readOld("maxPerWallet");
+      await wait(await sendTx({ to: s.controller as Address, data: encodeFunctionData({ abi: C, functionName: "setYearlyPrices", args: [lengths, usd, def] }) }));
+      await wait(await sendTx({ to: s.controller as Address, data: encodeFunctionData({ abi: C, functionName: "setWalletRules", args: [extra, max] }) }));
+    });
+    await step("enable", async () => {
+      await wait(await sendTx({ to: s.registrar as Address, data: encodeFunctionData({ abi: R, functionName: "setController", args: [s.controller, true] }) }));
+    });
+    await step("market", () => deploy("NameMarket", [account, s.registrar, s.team, 250n]));
+    await step("retire", async () => {
+      await wait(await sendTx({ to: live!.registrar, data: encodeFunctionData({ abi: R, functionName: "setController", args: [live!.controller, false] }) }));
+    });
+    showResetDone();
+  } catch (e) {
+    setError(errText(e) + " — klik tombolnya lagi untuk melanjutkan dari langkah terakhir.");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 async function initFees() {
   const team = $<HTMLInputElement>("fees-team");
   if (!team.value) team.value = live?.team ?? account!;
@@ -553,6 +671,17 @@ async function boot() {
   $("deploy-market").addEventListener("click", deployMarket);
   $("prices-btn").addEventListener("click", savePrices);
   $("fees-btn").addEventListener("click", switchFees);
+  $("reset-btn").addEventListener("click", resetNames);
+  $("reset-copy").addEventListener("click", async () => {
+    const t = $<HTMLTextAreaElement>("reset-result");
+    try {
+      await navigator.clipboard.writeText(t.value);
+    } catch {
+      t.select();
+      document.execCommand("copy");
+    }
+    $("reset-copy").textContent = "Tersalin ✓";
+  });
   $("connect").addEventListener("click", connect);
   $("deploy").addEventListener("click", deploy);
   $("copy").addEventListener("click", copyResult);
