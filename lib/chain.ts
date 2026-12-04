@@ -241,7 +241,7 @@ export async function buyName(account: Address, id: string) {
   return send(account, { address: c().market!, abi: abi.market, functionName: "buy", args: [BigInt(id)], value: price });
 }
 
-// --------------------------------------------------------------- token ($ID)
+// ------------------------------------------------------------ token ($MONID)
 
 const ERC20 = parseAbi([
   "event Transfer(address indexed from, address indexed to, uint256 value)",
