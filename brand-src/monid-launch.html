@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- Source for public/brand/monid-launch.png (1600x900, X post). Render: node brand-src/render-monid.js -->
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: IS; src: url(../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2); }
+  @font-face { font-family: IS; font-style: italic; src: url(../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2); }
+  @font-face { font-family: Geist; font-weight: 500; src: url(../node_modules/geist/dist/fonts/geist-sans/Geist-Medium.woff2); }
+  @font-face { font-family: Geist; font-weight: 600; src: url(../node_modules/geist/dist/fonts/geist-sans/Geist-SemiBold.woff2); }
+  @font-face { font-family: GM; font-weight: 600; src: url(../node_modules/geist/dist/fonts/geist-mono/GeistMono-SemiBold.woff2); }
+  @font-face { font-family: GM; font-weight: 400; src: url(../node_modules/geist/dist/fonts/geist-mono/GeistMono-Regular.woff2); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1600px; height: 900px; overflow: hidden; }
+  body {
+    position: relative; font-family: Geist, sans-serif; color: #fff;
+    background:
+      radial-gradient(ellipse 900px 600px at 82% 30%, #34b7dd33, transparent 70%),
+      radial-gradient(ellipse 700px 500px at 8% 100%, #34b7dd1a, transparent 70%),
+      linear-gradient(135deg, #072a31, #04181c 55%, #020f12);
+  }
+  .dots { position: absolute; inset: 0; background-image: radial-gradient(#6fcde814 1.5px, transparent 1.5px); background-size: 28px 28px; }
+  .brand { position: absolute; left: 110px; top: 90px; display: flex; align-items: center; gap: 18px; }
+  .brand svg { width: 72px; height: 72px; }
+  .brand .w { font: 400 64px/1 IS; letter-spacing: -0.02em; }
+  .brand .w i { color: #6fcde8; }
+  .pill { position: absolute; left: 110px; top: 220px; display: inline-flex; align-items: center; gap: 12px; padding: 12px 22px; border-radius: 999px; background: #34b7dd22; border: 1px solid #6fcde855; font: 600 26px Geist; color: #9fe3f5; }
+  .pill b { width: 12px; height: 12px; border-radius: 50%; background: #4fd18a; box-shadow: 0 0 14px #4fd18a; }
+  h1 { position: absolute; left: 110px; top: 300px; font: 400 200px/0.95 IS; letter-spacing: -0.03em; }
+  h1 i { color: #6fcde8; }
+  .sub { position: absolute; left: 116px; top: 520px; font: 500 38px Geist; color: #a6c0c7; }
+  .sub b { color: #fff; font-weight: 600; }
+  .ca { position: absolute; left: 110px; top: 610px; width: 1380px; border-radius: 26px; background: #ffffff; color: #04181c; padding: 26px 36px; display: flex; align-items: center; gap: 26px; box-shadow: 0 30px 70px -20px #000; }
+  .ca .k { font: 600 24px GM; letter-spacing: .12em; color: #0c6981; white-space: nowrap; }
+  .ca .v { font: 600 37px GM; letter-spacing: -0.01em; white-space: nowrap; }
+  .facts { position: absolute; left: 110px; top: 770px; display: flex; gap: 14px; }
+  .facts span { padding: 12px 20px; border-radius: 14px; background: #0c2a31; border: 1px solid #1b4550; font: 500 24px Geist; color: #d7eef4; }
+  .url { position: absolute; right: 110px; top: 100px; font: 600 30px GM; color: #6fcde8; }
+  .badge { position: absolute; right: 110px; top: 210px; width: 330px; height: 330px; border-radius: 80px; display: grid; place-items: center; background: linear-gradient(135deg, #0e3a45, #04181c); border: 3px solid #6fcde866; box-shadow: 0 0 120px #34b7dd44, 0 40px 80px -20px #000; transform: rotate(-6deg); }
+  .badge span { font: 400 132px/1 IS; letter-spacing: -0.03em; }
+  .badge span i { color: #6fcde8; font-style: normal; }
+</style>
+</head>
+<body>
+  <div class="dots"></div>
+  <div class="brand"><!--MARK--><span class="w">Montra<i>ID</i></span></div>
+  <div class="url">montraid.com</div>
+  <div class="pill"><b></b>Official token · Live on Elysium</div>
+  <h1><i>$MONID</i> is live</h1>
+  <p class="sub">The token of <b>MontraID</b>, the naming layer for Elysium.</p>
+  <div class="badge"><span>$<i>M</i></span></div>
+  <div class="ca"><span class="k">OFFICIAL CA</span><span class="v">0xDbb5555cC1dC7026A63396bE0edB49c099A1D75E</span></div>
+  <div class="facts">
+    <span>🔥 Fees fuel buybacks &amp; burns</span>
+    <span>🪪 6+ letter names free</span>
+    <span>🛒 Trade names on the Market</span>
+  </div>
+</body>
+</html>
