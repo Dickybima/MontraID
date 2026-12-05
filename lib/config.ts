@@ -37,13 +37,13 @@ export const config = {
   suffix: "montra",
   // Token ticker. Bought back and burned with protocol fees.
   burnToken: "MONID",
-  // Official $MONID token on Elysium (launched on Montra). null until it is launched: the site then
-  // shows "launching soon" instead of a CA. Earlier launches ($MID 0xf1dC…ce28 and 0x1581…6F70,
+  // Official $MONID token on Elysium: "Montra ID" / MONID, launched on Montra in block 17747148. Set to
+  // null to show "launching soon" instead of a CA. Earlier launches ($MID 0xf1dC…ce28 and 0x1581…6F70,
   // $ID 0xE089…dc5De) are NOT official.
-  midToken: null as `0x${string}` | null,
-  midLaunchBlock: 0,
-  // Optional: the launch wallet, used only to label its burns as "deployer" on /burn (no address shown).
-  midDeployer: "",
+  midToken: "0xDbb5555cC1dC7026A63396bE0edB49c099A1D75E" as `0x${string}` | null,
+  midLaunchBlock: 17747148,
+  // The launch wallet, used only to label its burns as "deployer" on /burn (no address shown).
+  midDeployer: "0xce3c765d1b51a1bdd35045e3339aa55a7fbbf5ee",
 
   chain: {
     name: "Elysium",
